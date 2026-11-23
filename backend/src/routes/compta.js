@@ -12,7 +12,7 @@ const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const { BaseResponseDTO } = require('../dto');
 const { ComptaError } = require('../compta/compta-service');
-const { tableaux, enCsv, enXlsx } = require('../compta/etats');
+const { tableaux, enCsv, enXlsx, enXlsxMulti, enPdf } = require('../compta/etats');
 
 const MODULE = 'accounting';
 
@@ -80,7 +80,11 @@ function createComptaRouter({ authService, prisma, comptaService, moteurAuto, et
         res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${base}.xlsx"` });
         return res.send(await enXlsx(tableau));
       }
-      throw new ComptaError('Format invalide (json, csv ou xlsx)');
+      if (format === 'pdf') {
+        res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${base}.pdf"` });
+        return res.send(await enPdf(tableau));
+      }
+      throw new ComptaError('Format invalide (json, csv, xlsx ou pdf)');
     } catch (e) {
       if (e instanceof ComptaError) return res.status(e.status).json({ success: false, message: e.message, code: e.code });
       console.error(`Erreur comptabilité (${message}) :`, e);
@@ -140,6 +144,11 @@ function createComptaRouter({ authService, prisma, comptaService, moteurAuto, et
     if (!moteurAuto) throw new ComptaError('Moteur automatique indisponible', 503);
     return moteurAuto.generer({ force: true });
   }));
+  router.get('/erreurs', auth, droit('READ'), gerer('Erreurs de génération', (req) => moteurAuto.listerErreurs({ statut: req.query.statut })));
+  router.post('/erreurs/:id/ignorer', auth, droit('MANAGE'), gerer('Erreur ignorée', (req) => moteurAuto.ignorerErreur(req.params.id)));
+  router.get('/regles', auth, droit('READ'), gerer('Règles d\'imputation', () => comptaService.getRegles()));
+  router.put('/regles', auth, droit('MANAGE'), gerer('Règles d\'imputation modifiées', (req) => comptaService.updateRegles(req.body || {}, { utilisateurId: req.user.id })));
+  router.delete('/regles', auth, droit('MANAGE'), gerer('Règles réinitialisées', (req) => comptaService.reinitialiserRegles({ utilisateurId: req.user.id })));
   router.get('/audit', auth, droit('MANAGE'), gerer('Journal d\'audit', (req) => comptaService.listerAudit(req.query)));
   router.get('/generation', auth, droit('READ'), gerer('Dernière génération', () => (moteurAuto && moteurAuto.dernierRapport) || null));
   router.get('/controles', auth, droit('READ'), gerer('Contrôles de cohérence', () => {
@@ -159,6 +168,18 @@ function createComptaRouter({ authService, prisma, comptaService, moteurAuto, et
   router.get('/etats/recettes-depenses', auth, droit('READ'), etat('Livre des recettes et dépenses', (req) => etatsService.livreRecettesDepenses(q(req)), 'livreRecettesDepenses', 'recettes-depenses'));
   router.get('/resume', auth, droit('READ'), gerer('Résumé', (req) => etatsService.resume({ boutiqueId: boutique(req), annee: req.query.annee, mois: req.query.mois })));
 
+  router.get('/export/comptable', auth, droit('READ'), async (req, res) => {
+    try {
+      const classeur = await enXlsxMulti(await etatsService.dossierComptable({ exerciceId: req.query.exerciceId, boutiqueId: boutique(req) }));
+      res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="dossier-comptable-${new Date().toISOString().slice(0, 10)}.xlsx"` });
+      return res.send(classeur);
+    } catch (e) {
+      if (e instanceof ComptaError) return res.status(e.status).json({ success: false, message: e.message, code: e.code });
+      console.error('Erreur comptabilité (dossier comptable) :', e);
+      return res.status(500).json(BaseResponseDTO.error('Erreur interne de la comptabilité'));
+    }
+  });
+  router.post('/etats/tva/liquider', auth, droit('VALIDATE'), gerer('Liquidation de TVA enregistrée', (req) => etatsService.liquiderTva(req.body || {}), 201));
   router.get('/etats/tft', auth, droit('READ'), etat('Tableau des flux de trésorerie', (req) => etatsService.fluxTresorerie(q(req)), 'tft', 'tableau-flux-tresorerie'));
 
   // ── Immobilisations et amortissements ──

@@ -2,6 +2,8 @@
  * Variation de stocks, clôture annuelle avec à-nouveaux, et rapprochement bancaire (phase 4).
  * Voir docs/CONCEPTION_COMPTABILITE_OHADA.md §6.3 et §6.7.
  */
+const fs = require('node:fs');
+const path = require('node:path');
 const { ComptaError, jourUtc, STATUTS_COMPTABILISES: STATUTS } = require('./compta-service');
 const { jourComptable } = require('./moteur-auto');
 const regles = require('./regles-imputation.json');
@@ -15,11 +17,33 @@ class ClotureService {
    * @param {MoteurAuto} moteurAuto rapprochement des documents (variation de stocks)
    * @param {ImmobilisationService} immobilisations dotations de fin d'exercice
    */
-  constructor(prisma, comptaService, moteurAuto, immobilisations) {
+  constructor(prisma, comptaService, moteurAuto, immobilisations, options = {}) {
     this.prisma = prisma;
     this.compta = comptaService;
     this.moteur = moteurAuto;
     this.immobilisations = immobilisations;
+    // sauvegardeAuto : copie du fichier SQLite avant la clôture (activée par le serveur, pas par les tests)
+    this.sauvegardeAuto = Boolean(options.sauvegardeAuto);
+    this.urlBase = options.urlBase === undefined ? process.env.DATABASE_URL : options.urlBase;
+    this.dossierSauvegardes = options.dossierSauvegardes || null;
+  }
+
+  /**
+   * Copie le fichier de la base SQLite locale dans un dossier « sauvegardes » à côté de lui.
+   * Pour une base distante (PostgreSQL/Neon) il n'y a rien à copier ici : la réponse l'indique, la sauvegarde relève de l'hébergeur.
+   */
+  async sauvegarder() {
+    const url = String(this.urlBase || '');
+    if (!url.startsWith('file:')) return { fichier: null, message: 'Base distante : utilisez la sauvegarde de votre hébergeur (ex. branche Neon) avant de clôturer.' };
+    const brut = decodeURIComponent(url.slice(5).split('?')[0]);
+    const candidats = path.isAbsolute(brut) ? [brut] : [path.resolve(process.cwd(), 'prisma', brut), path.resolve(process.cwd(), brut)];
+    const source = candidats.find((c) => fs.existsSync(c));
+    if (!source) throw new ComptaError('Sauvegarde impossible : fichier de base introuvable', 500, 'SAUVEGARDE_IMPOSSIBLE');
+    const dossier = this.dossierSauvegardes || path.join(path.dirname(source), 'sauvegardes');
+    fs.mkdirSync(dossier, { recursive: true });
+    const cible = path.join(dossier, `avant-cloture-${new Date().toISOString().replace(/[:.]/g, '-')}${path.extname(source)}`);
+    fs.copyFileSync(source, cible);
+    return { fichier: cible, taille: fs.statSync(cible).size };
   }
 
   // ───────────────────────────── Stocks ─────────────────────────────
@@ -105,6 +129,7 @@ class ClotureService {
     if (!bal.equilibree) throw new ComptaError('La balance n\'est pas équilibrée : clôture impossible', 409, 'BALANCE_DESEQUILIBREE');
 
     const resume = { exercice: { id: exercice.id, libelle: exercice.libelle } };
+    if (this.sauvegardeAuto) resume.sauvegarde = await this.sauvegarder();
     resume.dotations = await this.immobilisations.dotationsExercice({ exerciceId: exercice.id });
     resume.variationStocks = await this.variationStocks({ exerciceId: exercice.id, valeur: valeurStock });
 

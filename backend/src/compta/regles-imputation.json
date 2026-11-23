@@ -11,7 +11,9 @@
     "achatsMarchandises": "601",
     "ecartCaisseNegatif": "658",
     "ecartCaissePositif": "758",
-    "tvaRecuperable": "4452"
+    "tvaRecuperable": "4452",
+    "remisesAccordees": "709",
+    "tvaDue": "4441"
   },
   "journaux": {
     "ventes": "VT",
@@ -21,6 +23,9 @@
   "depenses": {
     "compteParDefaut": "658",
     "motsCles": [
+      ["frais d approche", "611"],
+      ["transport sur achat", "611"],
+      ["transit", "611"],
       ["loyer", "622"],
       ["electricite", "605"],
       ["eau", "605"],
@@ -59,5 +64,9 @@
       ["remise en banque", "585"],
       ["banque", "585"]
     ]
+  },
+  "ventes": {
+    "_commentaire": "remisesEnRrr : la remise accordée sur une vente est comptabilisée en 709 (rabais, remises et ristournes) au lieu d être déduite du chiffre d affaires",
+    "remisesEnRrr": true
   }
 }

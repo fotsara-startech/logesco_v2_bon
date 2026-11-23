@@ -42,7 +42,7 @@ const appel = async (jeton, methode, url, corps) => {
 };
 
 test.before(async () => {
-  for (const migration of ['add_compta_socle', 'add_compta_audit']) {
+  for (const migration of ['add_compta_socle', 'add_compta_audit', 'add_compta_lot6']) {
     const sql = fs.readFileSync(path.join(__dirname, `../prisma/migrations/${migration}/migration.sql`), 'utf8');
     for (const i of sql.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n').split(';').map((s) => s.trim()).filter(Boolean)) {
       await prisma.$executeRawUnsafe(i);

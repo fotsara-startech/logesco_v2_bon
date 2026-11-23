@@ -6,18 +6,22 @@
  * Tous les états lisent les lignes d'écritures VALIDÉES (brouillons exclus). Les montants sont des entiers FCFA.
  */
 const ExcelJS = require('exceljs');
+const PDFDocument = require('pdfkit');
 const installation = require('../utils/installation');
 const config = require('./etats-syscohada.json');
 const { ComptaError, jourUtc, STATUTS_COMPTABILISES: STATUTS } = require('./compta-service');
+const { amortissementCumule } = require('./immobilisations');
 
 const JOUR_MS = 24 * 3600 * 1000;
 
 const commence = (numero, prefixes) => prefixes.some((p) => numero.startsWith(p));
 
 class EtatsService {
-  constructor(prisma, comptaService) {
+  /** @param {MoteurAuto} [moteurAuto] nécessaire à la liquidation de TVA (écritures rapprochées comme les écritures automatiques) */
+  constructor(prisma, comptaService, moteurAuto = null) {
     this.prisma = prisma;
     this.compta = comptaService;
+    this.moteur = moteurAuto;
   }
 
   /** Exercice et bornes de dates : exercice demandé, sinon celui qui couvre la date de fin (ou aujourd'hui), sinon le plus récent */
@@ -285,6 +289,35 @@ class EtatsService {
     return { ...resultat, historique: chaine };
   }
 
+  /**
+   * Écriture de liquidation d'un mois de TVA (opérations diverses, au dernier jour du mois) : solde la TVA facturée (4431) et la TVA
+   * récupérable (4452) contre le compte « État, TVA due ou crédit de TVA » (4441). Solde créditeur de 4441 = TVA à payer, débiteur =
+   * crédit de TVA à reporter (il s'impute automatiquement sur le mois suivant). Rapprochée comme une écriture automatique : relancer
+   * la liquidation après de nouvelles ventes ou achats du mois ne produit que la régularisation.
+   */
+  async liquiderTva({ annee, mois } = {}) {
+    if (!this.moteur) throw new ComptaError('Liquidation de TVA indisponible', 503);
+    const d = await this.declarationTva({ annee, mois });
+    const params = await this.compta.getParametres();
+    if (!params.ouvertureValidee || !params.dateOuverture) throw new ComptaError('Enregistrez d\'abord l\'ouverture de la comptabilité', 409);
+    const R = await this.moteur.regles();
+    const net = d.collectee - d.deductible;
+    const cible = d.collectee === 0 && d.deductible === 0 ? [] : [
+      { compteNumero: R.comptes.tvaFacturee, net: d.collectee },
+      { compteNumero: R.comptes.tvaRecuperable, net: -d.deductible },
+      { compteNumero: R.comptes.tvaDue, net: -net },
+    ].filter((l) => l.net !== 0);
+    const { jourComptable } = require('./moteur-auto');
+    const resultat = await this.moteur.rapprocherDocument({
+      sourceType: 'liquidation_tva', sourceId: Number(annee) * 100 + Number(mois), journalCode: 'OD',
+      dateDocument: new Date(Date.UTC(Number(annee), Number(mois), 0)), dateModification: null,
+      libelle: `Liquidation de TVA ${String(mois).padStart(2, '0')}/${annee}`, boutiqueId: null, cible,
+      deja: await this.moteur._dejaComptabilise('liquidation_tva'), ouverture: jourComptable(params.dateOuverture),
+    });
+    await this.compta.tracer('tva.liquidee', { entiteType: 'tva', entiteId: Number(annee) * 100 + Number(mois), details: { collectee: d.collectee, deductible: d.deductible, tvaDue: d.tvaDue, creditAReporter: d.creditAReporter } });
+    return { ecritureCreee: resultat === 'cree', collectee: d.collectee, deductible: d.deductible, tvaDue: d.tvaDue, creditAReporter: d.creditAReporter };
+  }
+
   // ───────────────────────────── Balance âgée ─────────────────────────────
 
   /**
@@ -474,7 +507,45 @@ class EtatsService {
     if (tiersType) where.tiersType = String(tiersType);
     if (tiersId) where.tiersId = Number(tiersId);
     const lignes = await this.prisma.comptaLigne.findMany({ where, include: { ecriture: { select: { dateEcriture: true, numeroPiece: true, libelle: true } } }, orderBy: { id: 'asc' } });
-    return lignes.map((l) => ({ id: l.id, tiersType: l.tiersType, tiersId: l.tiersId, date: l.ecriture.dateEcriture, numeroPiece: l.ecriture.numeroPiece, libelle: l.libelle || l.ecriture.libelle, debit: l.debit, credit: l.credit }));
+    const clients = new Map((await this.prisma.client.findMany({ select: { id: true, nom: true, prenom: true } })).map((c) => [c.id, `${c.nom || ''} ${c.prenom || ''}`.trim()]));
+    const fournisseurs = new Map((await this.prisma.fournisseur.findMany({ select: { id: true, nom: true } })).map((f) => [f.id, f.nom]));
+    const nom = (l) => (l.tiersType === 'fournisseur' ? fournisseurs : clients).get(l.tiersId) || `#${l.tiersId}`;
+    return lignes.map((l) => ({ id: l.id, tiersType: l.tiersType, tiersId: l.tiersId, nomTiers: nom(l), date: l.ecriture.dateEcriture, numeroPiece: l.ecriture.numeroPiece, libelle: l.libelle || l.ecriture.libelle, debit: l.debit, credit: l.credit }));
+  }
+
+  /**
+   * Tous les états d'un exercice dans un seul classeur, à remettre au comptable : journal, balance, compte de résultat, bilan,
+   * TFT, TVA mois par mois, balances âgées, immobilisations.
+   */
+  async dossierComptable({ exerciceId, boutiqueId } = {}) {
+    const { exercice, fin } = await this._periode({ exerciceId });
+    const q = { exerciceId: exercice.id, boutiqueId };
+    const tVa = { titre: 'TVA mensuelle', sousTitre: exercice.libelle, colonnes: [{ cle: 'mois', libelle: 'Mois' }, colMontant('collectee', 'TVA collectée'), colMontant('deductible', 'TVA déductible'), colMontant('creditReporte', 'Crédit reporté'), colMontant('tvaDue', 'TVA due'), colMontant('creditAReporter', 'Crédit à reporter')], lignes: [] };
+    const moisFin = new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth(), 1));
+    const dernier = await this.declarationTva({ ...q, annee: moisFin.getUTCFullYear(), mois: moisFin.getUTCMonth() + 1 }).catch(() => null);
+    if (dernier) tVa.lignes = dernier.historique.map((h) => ({ mois: `${String(h.mois).padStart(2, '0')}/${h.annee}`, ...h }));
+    const aujourdhui = jourUtc(new Date());
+    const immos = await this.prisma.comptaImmobilisation.findMany({ orderBy: { id: 'asc' } });
+    const tImmos = {
+      titre: 'Immobilisations', sousTitre: `Au ${dateFr(aujourdhui)}`,
+      colonnes: [{ cle: 'libelle', libelle: 'Libellé' }, { cle: 'compte', libelle: 'Compte' }, { cle: 'date', libelle: 'Acquisition', type: 'date' }, colMontant('valeur', 'Valeur d\'origine'), colMontant('cumul', 'Amortissements cumulés'), colMontant('vnc', 'Valeur nette'), { cle: 'statut', libelle: 'Statut' }],
+      lignes: immos.map((i) => {
+        const ref = i.dateCession && i.dateCession < aujourdhui ? i.dateCession : aujourdhui;
+        const cumul = amortissementCumule(i, ref);
+        return { libelle: i.libelle, compte: i.compteNumero, date: i.dateAcquisition, valeur: i.valeur, cumul, vnc: i.valeur - cumul, statut: i.statut };
+      }),
+    };
+    return [
+      tableaux.journal(await this.journalLignes(q)),
+      tableaux.balance(await this.compta.balance(q)),
+      tableaux.resultat(await this.compteDeResultat(q)),
+      tableaux.bilan(await this.bilan(q)),
+      tableaux.tft(await this.fluxTresorerie(q)),
+      tVa,
+      tableaux.balanceAgee(await this.balanceAgee({ type: 'client', boutiqueId })),
+      tableaux.balanceAgee(await this.balanceAgee({ type: 'fournisseur', boutiqueId })),
+      tImmos,
+    ];
   }
 
   // ───────────────────────────── Résumé (mode simple) ─────────────────────────────
@@ -540,9 +611,11 @@ function enCsv(tableau) {
   return Buffer.from('﻿' + lignes.join('\r\n') + '\r\n', 'utf8');
 }
 
-async function enXlsx(tableau) {
-  const classeur = new ExcelJS.Workbook();
-  const feuille = classeur.addWorksheet(String(tableau.titre || 'Etat').slice(0, 30).replace(/[\\/?*[\]:]/g, ' '));
+function ajouterFeuille(classeur, tableau) {
+  const base = String(tableau.titre || 'Etat').slice(0, 31).replace(/[\\/?*[\]:]/g, ' ');
+  let nom = base;
+  for (let i = 2; classeur.getWorksheet(nom); i += 1) nom = `${base.slice(0, 28)} ${i}`;
+  const feuille = classeur.addWorksheet(nom);
   let ligne = 1;
   feuille.getCell(ligne, 1).value = tableau.titre;
   feuille.getCell(ligne, 1).font = { bold: true, size: 14 };
@@ -566,7 +639,65 @@ async function enXlsx(tableau) {
       if (l.gras) cell.font = { bold: true };
     });
   }
+}
+
+/** Classeur Excel contenant une feuille par tableau */
+async function enXlsxMulti(listeTableaux) {
+  const classeur = new ExcelJS.Workbook();
+  for (const t of listeTableaux) ajouterFeuille(classeur, t);
   return Buffer.from(await classeur.xlsx.writeBuffer());
+}
+
+const enXlsx = (tableau) => enXlsxMulti([tableau]);
+
+/** PDF d'un tableau : titre, sous-titre, en-têtes répétés à chaque page, montants alignés à droite */
+function enPdf(tableau) {
+  return new Promise((resolve, reject) => {
+    const large = tableau.colonnes.length > 4;
+    const doc = new PDFDocument({ size: 'A4', layout: large ? 'landscape' : 'portrait', margin: 36 });
+    const morceaux = [];
+    doc.on('data', (c) => morceaux.push(c));
+    doc.on('end', () => resolve(Buffer.concat(morceaux)));
+    doc.on('error', reject);
+
+    const poids = tableau.colonnes.map((c) => (c.type === 'montant' ? 1.1 : c.type === 'date' ? 0.9 : c.cle === 'libelle' ? 3.2 : 1.4));
+    const zone = doc.page.width - 72;
+    const total = poids.reduce((a, b) => a + b, 0);
+    const largeurs = poids.map((p) => (p / total) * zone);
+    const texte = (v, c) => {
+      if (v === null || v === undefined) return '';
+      if (c.type === 'montant' && typeof v === 'number') return new Intl.NumberFormat('fr-FR').format(v).replace(/[\u202f\u00a0]/g, ' ');
+      return String(formaterCellule(v, c.type));
+    };
+    const enTete = () => {
+      let x = 36;
+      doc.font('Helvetica-Bold').fontSize(8);
+      const y = doc.y;
+      tableau.colonnes.forEach((c, i) => {
+        doc.text(c.libelle, x, y, { width: largeurs[i] - 4, align: c.type === 'montant' ? 'right' : 'left', lineBreak: false, ellipsis: true });
+        x += largeurs[i];
+      });
+      doc.moveTo(36, y + 12).lineTo(36 + zone, y + 12).strokeColor('#999999').stroke();
+      doc.y = y + 16;
+    };
+
+    doc.font('Helvetica-Bold').fontSize(14).text(tableau.titre, 36, 36);
+    if (tableau.sousTitre) doc.font('Helvetica').fontSize(9).fillColor('#555555').text(tableau.sousTitre).fillColor('#000000');
+    doc.moveDown(0.8);
+    enTete();
+    for (const l of tableau.lignes) {
+      if (doc.y > doc.page.height - 60) { doc.addPage(); enTete(); }
+      let x = 36;
+      const y = doc.y;
+      doc.font(l.gras ? 'Helvetica-Bold' : 'Helvetica').fontSize(8);
+      tableau.colonnes.forEach((c, i) => {
+        doc.text(texte(l[c.cle], c), x, y, { width: largeurs[i] - 4, align: c.type === 'montant' ? 'right' : 'left', lineBreak: false, ellipsis: true });
+        x += largeurs[i];
+      });
+      doc.y = y + 12;
+    }
+    doc.end();
+  });
 }
 
 // ───────────────────────────── Tableaux exportables ─────────────────────────────
@@ -655,4 +786,4 @@ const tableaux = {
   }),
 };
 
-module.exports = { EtatsService, tableaux, enCsv, enXlsx };
+module.exports = { EtatsService, tableaux, enCsv, enXlsx, enXlsxMulti, enPdf };

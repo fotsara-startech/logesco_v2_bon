@@ -591,9 +591,9 @@ class LogescoServer {
       this.comptaService = new ComptaService(prisma, this.syncService || null);
       // Écritures automatiques : générées uniquement par le poste de référence (voir compta/moteur-auto.js)
       this.moteurCompta = new MoteurAuto(prisma, this.comptaService);
-      this.etatsCompta = new EtatsService(prisma, this.comptaService);
+      this.etatsCompta = new EtatsService(prisma, this.comptaService, this.moteurCompta);
       this.immobilisationsCompta = new ImmobilisationService(prisma, this.comptaService, this.moteurCompta);
-      this.clotureCompta = new ClotureService(prisma, this.comptaService, this.moteurCompta, this.immobilisationsCompta);
+      this.clotureCompta = new ClotureService(prisma, this.comptaService, this.moteurCompta, this.immobilisationsCompta, { sauvegardeAuto: true });
       if (process.env.COMPTA_AUTO !== 'off') this.moteurCompta.demarrer();
 
       // Exposer prisma dans app.locals pour le sync middleware

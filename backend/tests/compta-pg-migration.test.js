@@ -28,13 +28,15 @@ test('socle et immobilisations : exécutables, rejouables, contraintes actives',
   const socle = require('../src/services/compta-schema-pg');
   const immos = require('../src/services/compta-schema-pg-immobilisations');
   const audit = require('../src/services/compta-schema-pg-audit');
+  const lot6 = require('../src/services/compta-schema-pg-lot6');
   for (let i = 0; i < 2; i += 1) { // deux passages : idempotence
     await client.query(socle);
     await client.query(immos);
     await client.query(audit);
+    await client.query(lot6);
   }
   const tables = (await client.query('select table_name from information_schema.tables where table_schema = $1 order by 1', [schema])).rows.map((r) => r.table_name);
-  for (const t of ['compta_exercices', 'compta_periodes', 'compta_comptes', 'compta_journaux', 'compta_ecritures', 'compta_lignes', 'compta_parametres', 'compta_immobilisations', 'compta_audit']) {
+  for (const t of ['compta_exercices', 'compta_periodes', 'compta_comptes', 'compta_journaux', 'compta_ecritures', 'compta_lignes', 'compta_parametres', 'compta_immobilisations', 'compta_audit', 'compta_erreurs']) {
     assert.ok(tables.includes(t), `table ${t} absente`);
   }
   await client.query("insert into compta_comptes (numero, libelle, classe, nature) values ('571', 'Caisse', 5, 'tresorerie')");

@@ -30,7 +30,7 @@ class _LedgerAssetsTabState extends State<LedgerAssetsTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !c.peut('CREATE') ? null : FloatingActionButton.extended(
         backgroundColor: Colors.green.shade600,
         foregroundColor: Colors.white,
         onPressed: () => _ajouter(context),
@@ -88,7 +88,7 @@ class _LedgerAssetsTabState extends State<LedgerAssetsTab> {
             rows: [for (final l in lignes) DataRow(cells: [DataCell(Text('${l['annee']}')), DataCell(Text(formatFcfa(l['dotation'] as num))), DataCell(Text(formatFcfa(l['cumul'] as num))), DataCell(Text(formatFcfa(l['valeurNette'] as num)))])],
           ),
           const SizedBox(height: 12),
-          if (a['statut'] != 'cedee')
+          if (a['statut'] != 'cedee' && c.peut('VALIDATE'))
             OutlinedButton.icon(
               icon: const Icon(Icons.sell),
               label: Text('compta_asset_sell'.tr),

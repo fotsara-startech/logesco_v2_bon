@@ -138,6 +138,12 @@ class _LedgerStatesTabState extends State<LedgerStatesTab> {
     if (chemin != null) SnackbarHelper.success('${'compta_export_saved'.tr} : $chemin');
   }
 
+  Future<void> _exporterDossier() async {
+    final nom = 'dossier-comptable-${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
+    final chemin = await c.exporter('/export/comptable', {}, 'xlsx', nom);
+    if (chemin != null) SnackbarHelper.success('${'compta_export_saved'.tr} : $chemin');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -200,8 +206,19 @@ class _LedgerStatesTabState extends State<LedgerStatesTab> {
                   _charger();
                 },
               ),
+            if (_courant == 'tva' && c.peut('VALIDATE'))
+              TextButton.icon(
+                icon: const Icon(Icons.post_add),
+                label: Text('compta_vat_post'.tr),
+                onPressed: () async {
+                  await c.liquiderTva(_mois.year, _mois.month);
+                  _charger();
+                },
+              ),
             TextButton.icon(icon: const Icon(Icons.table_chart), label: const Text('Excel'), onPressed: () => _exporter('xlsx')),
             TextButton.icon(icon: const Icon(Icons.description), label: const Text('CSV'), onPressed: () => _exporter('csv')),
+            TextButton.icon(icon: const Icon(Icons.picture_as_pdf), label: const Text('PDF'), onPressed: () => _exporter('pdf')),
+            TextButton.icon(icon: const Icon(Icons.folder_zip), label: Text('compta_export_accountant'.tr), onPressed: _exporterDossier),
           ]),
         ),
         Expanded(child: t == null ? Center(child: Text(c.etatEnCours.value ? '' : 'compta_no_entries'.tr)) : _tableau(context, t)),

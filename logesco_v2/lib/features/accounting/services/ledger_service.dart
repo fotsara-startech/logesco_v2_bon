@@ -83,6 +83,25 @@ class LedgerService {
   Future<Map<String, dynamic>> contrepasser(int id, {String? date, String? motif}) async =>
       Map<String, dynamic>.from(await _send('POST', '/ecritures/$id/contrepasser', {'dateEcriture': date, 'motif': motif}));
 
+  // Règles d'imputation, erreurs de génération, lettrage, rapprochement bancaire, liquidation de TVA
+  Future<Map<String, dynamic>> regles() async => Map<String, dynamic>.from(await _get('/regles'));
+  Future<Map<String, dynamic>> modifierRegles(Map<String, dynamic> patch) async => Map<String, dynamic>.from(await _send('PUT', '/regles', patch));
+  Future<Map<String, dynamic>> reinitialiserRegles() async => Map<String, dynamic>.from(await _send('DELETE', '/regles'));
+  Future<List<Map<String, dynamic>>> erreurs() async => List<Map<String, dynamic>>.from((await _get('/erreurs')) as List);
+  Future<void> ignorerErreur(int id) async => _send('POST', '/erreurs/$id/ignorer');
+  Future<List<Map<String, dynamic>>> lignesALettrer(String compte) async =>
+      List<Map<String, dynamic>>.from((await _get('/lettrage/lignes', {'compte': compte})) as List);
+  Future<Map<String, dynamic>> lettrer(List<int> ligneIds) async => Map<String, dynamic>.from(await _send('POST', '/lettrage', {'ligneIds': ligneIds}));
+  Future<Map<String, dynamic>> delettrer(String code) async => Map<String, dynamic>.from(await _send('DELETE', '/lettrage/$code'));
+  Future<Map<String, dynamic>> rapprochement(String compte, String dateReleve, int? soldeReleve) async =>
+      Map<String, dynamic>.from(await _get('/rapprochement', {'compte': compte, 'dateReleve': dateReleve, 'soldeReleve': soldeReleve}));
+  Future<Map<String, dynamic>> pointer(List<int> ligneIds, String dateReleve) async =>
+      Map<String, dynamic>.from(await _send('POST', '/rapprochement/pointer', {'ligneIds': ligneIds, 'dateReleve': dateReleve}));
+  Future<Map<String, dynamic>> depointer(List<int> ligneIds) async =>
+      Map<String, dynamic>.from(await _send('POST', '/rapprochement/depointer', {'ligneIds': ligneIds}));
+  Future<Map<String, dynamic>> liquiderTva(int annee, int mois) async =>
+      Map<String, dynamic>.from(await _send('POST', '/etats/tva/liquider', {'annee': annee, 'mois': mois}));
+
   // Écritures automatiques et contrôles
   Future<Map<String, dynamic>> generer() async => Map<String, dynamic>.from(await _send('POST', '/generer'));
   Future<Map<String, dynamic>?> derniereGeneration() async {

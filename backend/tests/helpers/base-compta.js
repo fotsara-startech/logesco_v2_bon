@@ -27,14 +27,31 @@ function urlSchema(base, schema) {
 }
 
 /** @returns {{ prisma: object, url: string, postgres: boolean, nettoyer: () => Promise<void> }} */
+/**
+ * Crée les tables dans le schéma de test. Neon (compute en veille, réseau) refuse parfois la connexion : quelques tentatives
+ * avant d'abandonner, uniquement pour l'erreur « base injoignable » (P1001).
+ */
+function pousserSchemaPostgres(url) {
+  for (let essai = 1; ; essai += 1) {
+    try {
+      execSync('npx prisma db push --schema=prisma/schema.postgresql.prisma --skip-generate', {
+        cwd: RACINE, env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe',
+      });
+      return;
+    } catch (e) {
+      const message = String(e.stderr || e.stdout || e.message);
+      if (essai >= 4 || !/P1001|Can't reach database server/.test(message)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); // attente synchrone de 15 s
+    }
+  }
+}
+
 function creerBaseSync(nom) {
   const { PrismaClient } = clientPrisma();
   if (estPostgres()) {
     const schema = `t_${nom}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const url = urlSchema(urlDirecte(process.env.COMPTA_TEST_PG_URL), schema);
-    execSync('npx prisma db push --schema=prisma/schema.postgresql.prisma --skip-generate', {
-      cwd: RACINE, env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe',
-    });
+    pousserSchemaPostgres(url);
     const prisma = new PrismaClient({ datasources: { db: { url } } });
     return {
       prisma, url, postgres: true, schema,

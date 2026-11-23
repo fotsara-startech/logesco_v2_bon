@@ -9,6 +9,27 @@ String formatFcfa(num? montant) => NumberFormat('#,##0').format(montant ?? 0).re
 /// Libellé « 411 - Clients » d'un compte
 String libelleCompte(Map<String, dynamic> c) => '${c['numero']} - ${c['libelle']}';
 
+/// Modèles d'écritures courantes : comptes proposés à relire avec votre comptable
+class _Modele {
+  final String cle;
+  final String journal;
+  final String debit;
+  final String credit;
+  const _Modele(this.cle, this.journal, this.debit, this.credit);
+}
+
+const _modeles = <_Modele>[
+  _Modele('compta_tpl_vat_payment', 'BQ', '4441', '521'),
+  _Modele('compta_tpl_tax_payment', 'BQ', '641', '521'),
+  _Modele('compta_tpl_cnps', 'BQ', '431', '521'),
+  _Modele('compta_tpl_bank_deposit', 'CA', '521', '571'),
+  _Modele('compta_tpl_bank_withdrawal', 'CA', '571', '521'),
+  _Modele('compta_tpl_mobile', 'CA', '578', '571'),
+  _Modele('compta_tpl_bank_fees', 'BQ', '631', '521'),
+  _Modele('compta_tpl_waiting_in', 'OD', '4712', '462'),
+  _Modele('compta_tpl_waiting_out', 'OD', '658', '4711'),
+];
+
 class _LigneForm {
   String? compteNumero;
   final TextEditingController compte = TextEditingController();
@@ -85,6 +106,25 @@ class _LedgerEntryFormPageState extends State<LedgerEntryFormPage> {
 
   String get _dateApi => DateFormat('yyyy-MM-dd').format(_date);
 
+  /// Pré-remplit journal, libellé et comptes d'un modèle ; il reste à saisir les montants
+  void _appliquerModele(_Modele m) {
+    String intitule(String numero) {
+      final compte = c.comptes.firstWhereOrNull((x) => x['numero'] == numero);
+      return compte == null ? numero : libelleCompte(compte);
+    }
+
+    for (final l in _lignes) {
+      l.dispose();
+    }
+    _lignes
+      ..clear()
+      ..addAll([_LigneForm()..compteNumero = m.debit..compte.text = intitule(m.debit), _LigneForm()..compteNumero = m.credit..compte.text = intitule(m.credit)]);
+    setState(() {
+      _journal = m.journal;
+      _libelle.text = m.cle.tr;
+    });
+  }
+
   Map<String, dynamic> _donnees() => {
         'journalCode': _journal,
         'dateEcriture': _dateApi,
@@ -131,6 +171,19 @@ class _LedgerEntryFormPageState extends State<LedgerEntryFormPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_id == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: DropdownButtonFormField<_Modele>(
+                value: null,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: 'compta_templates'.tr, helperText: 'compta_templates_help'.tr, helperMaxLines: 2, border: const OutlineInputBorder()),
+                items: [for (final m in _modeles) DropdownMenuItem(value: m, child: Text(m.cle.tr, overflow: TextOverflow.ellipsis))],
+                onChanged: (m) {
+                  if (m != null) _appliquerModele(m);
+                },
+              ),
+            ),
           Row(children: [
             Expanded(
               child: DropdownButtonFormField<String>(
@@ -212,6 +265,7 @@ class _LedgerEntryFormPageState extends State<LedgerEntryFormPage> {
           Row(children: [
             Expanded(
               child: Autocomplete<Map<String, dynamic>>(
+                key: ObjectKey(l),
                 initialValue: TextEditingValue(text: l.compte.text),
                 displayStringForOption: libelleCompte,
                 optionsBuilder: (v) {

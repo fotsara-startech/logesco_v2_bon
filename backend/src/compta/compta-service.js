@@ -11,6 +11,7 @@
  *    des autres documents pour ne jamais produire deux fois le même numéro.
  */
 const installation = require('../utils/installation');
+const reglesImputation = require('./regles');
 
 const STATUTS_COMPTABILISES = ['validee', 'contrepassee'];
 const ORIGINES = ['auto', 'manuelle', 'ouverture', 'cloture', 'contrepassation'];
@@ -155,6 +156,49 @@ class ComptaService {
     await this._enqueue('compta_parametres', 'UPDATE', p);
     await this.tracer('parametres.modifies', { utilisateurId, entiteType: 'parametres', entiteId: 1, details: data });
     return p;
+  }
+
+  // ───────────────────────────── Règles d'imputation ─────────────────────────────
+
+  /** Règles par défaut, surcharges enregistrées et règles effectives (ce que le moteur applique) */
+  async getRegles() {
+    const params = await this.getParametres();
+    return { defauts: reglesImputation.DEFAUTS, surcharges: reglesImputation.lireSurcharge(params), effectives: reglesImputation.fusionner(params) };
+  }
+
+  /**
+   * Modifie les règles (seules les sections fournies changent). Chaque compte cité doit exister et être actif.
+   * Les écritures déjà passées ne bougent pas : le moteur régularise les documents dont la cible a changé.
+   */
+  async updateRegles(patch, { utilisateurId } = {}) {
+    let nettoye;
+    try {
+      nettoye = reglesImputation.nettoyerSurcharge(patch);
+    } catch (e) {
+      throw new ComptaError(e.message);
+    }
+    for (const numero of nettoye.comptes) {
+      const c = await this.prisma.comptaCompte.findUnique({ where: { numero } });
+      if (!c || !c.actif) throw new ComptaError(`Le compte ${numero} n'existe pas ou est désactivé`, 400, 'COMPTE_INTROUVABLE');
+    }
+    for (const code of nettoye.journaux) {
+      if (!(await this.prisma.comptaJournal.findUnique({ where: { code } }))) throw new ComptaError(`Le journal ${code} n'existe pas`, 400, 'JOURNAL_INTROUVABLE');
+    }
+    const params = await this.getParametres();
+    const combinee = reglesImputation.combinerSurcharges(reglesImputation.lireSurcharge(params), nettoye.patch);
+    const maj = await this.prisma.comptaParametres.update({ where: { id: 1 }, data: { reglesImputation: JSON.stringify(combinee) } });
+    await this._enqueue('compta_parametres', 'UPDATE', maj);
+    await this.tracer('regles.modifiees', { utilisateurId, entiteType: 'parametres', entiteId: 1, details: nettoye.patch });
+    return this.getRegles();
+  }
+
+  /** Revient aux règles livrées avec l'application */
+  async reinitialiserRegles({ utilisateurId } = {}) {
+    await this.getParametres();
+    const maj = await this.prisma.comptaParametres.update({ where: { id: 1 }, data: { reglesImputation: null } });
+    await this._enqueue('compta_parametres', 'UPDATE', maj);
+    await this.tracer('regles.reinitialisees', { utilisateurId, entiteType: 'parametres', entiteId: 1 });
+    return this.getRegles();
   }
 
   // ───────────────────────────── Plan comptable ─────────────────────────────
@@ -389,12 +433,37 @@ class ComptaService {
         },
         include: { lignes: true },
       });
-      return { ecriture, existante: false, journal, contexte };
+      if (!p.valider) return { ecriture, existante: false, validee: false };
+      // Les lignes ont déjà été contrôlées (équilibre, comptes) : on numérote et on valide dans la même transaction
+      const validee = await this._validerDansTransaction(tx, ecriture.id, { journal, contexte, utilisateurId: p.utilisateurId });
+      return { ecriture: validee, existante: false, validee: true };
     });
 
     if (creee.existante) return creee.ecriture; // idempotence : la pièce de cette source existe déjà
     await this._enqueueEcriture('INSERT', creee.ecriture);
-    return p.valider ? this.validerEcriture(creee.ecriture.id, { utilisateurId: p.utilisateurId }) : creee.ecriture;
+    if (creee.validee) await this._tracerValidation(creee.ecriture, p.utilisateurId);
+    return creee.ecriture;
+  }
+
+  /** Numérote et valide une écriture (dans la transaction de l'appelant) ; le contexte évite de relire exercice et période */
+  _validerDansTransaction(tx, ecritureId, { journal, contexte, utilisateurId }) {
+    return this._prochainNumero(tx, journal, contexte.exercice).then((numeroPiece) => tx.comptaEcriture.update({
+      where: { id: ecritureId },
+      data: {
+        numeroPiece,
+        statut: 'validee',
+        dateValidation: new Date(),
+        exerciceId: contexte.exercice.id,
+        ...(utilisateurId ? { utilisateurId: Number(utilisateurId) } : {}),
+      },
+      include: { lignes: true },
+    }));
+  }
+
+  /** Les validations manuelles sont tracées ; les milliers d'écritures automatiques ne le sont pas (leur source suffit) */
+  async _tracerValidation(ecriture, utilisateurId) {
+    if (ecriture.origine === 'auto') return;
+    await this.tracer('ecriture.validee', { utilisateurId, entiteType: 'ecriture', entiteId: ecriture.id, details: { numeroPiece: ecriture.numeroPiece, origine: ecriture.origine } });
   }
 
   async modifierBrouillon(id, p = {}) {
@@ -492,21 +561,10 @@ class ComptaService {
         throw new ComptaError(`Écriture déséquilibrée : débit ${debit} ≠ crédit ${credit}`, 400, 'DESEQUILIBRE');
       }
 
-      const numeroPiece = await this._prochainNumero(tx, e.journal, contexte.exercice);
-      return tx.comptaEcriture.update({
-        where: { id: e.id },
-        data: {
-          numeroPiece,
-          statut: 'validee',
-          dateValidation: new Date(),
-          exerciceId: contexte.exercice.id,
-          ...(utilisateurId ? { utilisateurId: Number(utilisateurId) } : {}),
-        },
-        include: { lignes: true },
-      });
+      return this._validerDansTransaction(tx, e.id, { journal: e.journal, contexte, utilisateurId });
     });
     await this._enqueue('compta_ecritures', 'UPDATE', { ...validee, lignes: undefined });
-    await this.tracer('ecriture.validee', { utilisateurId, entiteType: 'ecriture', entiteId: validee.id, details: { numeroPiece: validee.numeroPiece, origine: validee.origine } });
+    await this._tracerValidation(validee, utilisateurId);
     return validee;
   }
 

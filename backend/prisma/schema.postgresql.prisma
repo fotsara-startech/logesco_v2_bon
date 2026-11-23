@@ -952,6 +952,7 @@ model ComptaParametres {
   assujettiTva         Boolean  @default(true) @map("assujetti_tva")
   longueurComptesTiers Int      @default(6) @map("longueur_comptes_tiers")
   ouvertureValidee     Boolean  @default(false) @map("ouverture_validee")
+  reglesImputation     String?  @map("regles_imputation") // surcharges JSON des règles par défaut (regles-imputation.json)
   dateModification     DateTime @updatedAt @map("date_modification")
 
   @@map("compta_parametres")
@@ -993,4 +994,21 @@ model ComptaAudit {
   @@index([dateAction], map: "idx_compta_audit_date")
   @@index([action], map: "idx_compta_audit_action")
   @@map("compta_audit")
+}
+
+// Opérations que le moteur automatique n'a pas pu comptabiliser (période verrouillée, aucun exercice...) — local à chaque poste
+model ComptaErreur {
+  id             Int      @id @default(autoincrement())
+  sourceType     String   @map("source_type")
+  sourceId       Int      @map("source_id")
+  message        String
+  code           String?
+  occurrences    Int      @default(1)
+  statut         String   @default("ouverte") // ouverte | resolue | ignoree
+  datePremiere   DateTime @default(now()) @map("date_premiere")
+  dateDerniere   DateTime @default(now()) @map("date_derniere")
+
+  @@unique([sourceType, sourceId], map: "uq_compta_erreur_source")
+  @@index([statut], map: "idx_compta_erreurs_statut")
+  @@map("compta_erreurs")
 }

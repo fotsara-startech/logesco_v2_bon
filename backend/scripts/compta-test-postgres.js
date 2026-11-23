@@ -33,7 +33,7 @@ try {
 
 const suites = process.argv.slice(2);
 const aLancer = suites.length ? suites : [
-  'tests/compta-pg-migration.test.js', 'tests/compta-auto.test.js', 'tests/compta-etats.test.js', 'tests/compta-cloture.test.js', 'tests/compta-ouverture.test.js',
+  'tests/compta-pg-migration.test.js', 'tests/compta-auto.test.js', 'tests/compta-etats.test.js', 'tests/compta-cloture.test.js', 'tests/compta-ouverture.test.js', 'tests/compta-lot6.test.js',
 ];
 const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...aLancer], {
   cwd: racine, stdio: 'inherit', env: { ...process.env, COMPTA_PRISMA_CLIENT: sortie },

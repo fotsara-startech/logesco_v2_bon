@@ -44,6 +44,7 @@ const MIGRATION_ORDER = [
   'add_compta_immobilisations',
   'add_commande_tva_recuperable',
   'add_compta_audit',
+  'add_compta_lot6',
 ];
 
 const TRACKING_TABLE = '_app_migrations';

@@ -2,13 +2,29 @@ import 'dart:typed_data';
 import 'package:get/get.dart';
 import '../../../core/utils/file_download_helper.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/permission_service.dart';
 import '../../../core/utils/snackbar_helper.dart';
 import '../../boutiques/controllers/boutique_controller.dart';
 import '../services/ledger_service.dart';
 
 /// Contrôleur de la comptabilité en partie double (écritures, plan comptable, états, exercices).
 class LedgerController extends GetxController {
-  final LedgerService _service = LedgerService(Get.find<AuthService>());
+  final LedgerService _service;
+
+  /// Le service est injectable pour les tests ; par défaut il utilise la session de l'utilisateur connecté
+  LedgerController({LedgerService? service}) : _service = service ?? LedgerService(Get.find<AuthService>());
+
+  /// Vérification des droits (module « accounting »). Remplaçable dans les tests.
+  static bool Function(String privilege) verificateurDroits = (privilege) {
+    try {
+      return Get.find<PermissionService>().hasPermission('accounting', privilege);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /// Vrai si l'utilisateur possède le privilège comptable demandé (READ, CREATE, VALIDATE, CLOSE, MANAGE)
+  bool peut(String privilege) => verificateurDroits(privilege);
 
   final isLoading = false.obs;
   final parametres = <String, dynamic>{}.obs;
@@ -61,6 +77,7 @@ class LedgerController extends GetxController {
       exercices.value = await _service.exercices();
       comptes.value = await _service.comptes();
       derniereGeneration.value = await _service.derniereGeneration();
+      erreurs.value = await _service.erreurs();
       await loadEcritures();
     } on LedgerException catch (e) {
       SnackbarHelper.error(e.message);
@@ -134,6 +151,81 @@ class LedgerController extends GetxController {
     balance.value = await _run(() => _service.balance(dateDebut: dateDebut, dateFin: dateFin, boutiqueId: _boutiqueId));
   }
 
+  // ── Règles d'imputation ──
+  final regles = Rxn<Map<String, dynamic>>();
+
+  Future<void> chargerRegles() async => regles.value = await _run<Map<String, dynamic>?>(() => _service.regles());
+
+  Future<bool> enregistrerRegles(Map<String, dynamic> patch) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.modifierRegles(patch), succes: 'compta_msg_rules_saved'.tr);
+    if (r != null) regles.value = r;
+    return r != null;
+  }
+
+  Future<void> reinitialiserRegles() async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.reinitialiserRegles(), succes: 'compta_msg_rules_reset'.tr);
+    if (r != null) regles.value = r;
+  }
+
+  // ── Erreurs de génération (file persistante) ──
+  final erreurs = <Map<String, dynamic>>[].obs;
+
+  Future<void> chargerErreurs() async {
+    final r = await _run<List<Map<String, dynamic>>>(() => _service.erreurs());
+    if (r != null) erreurs.value = r;
+  }
+
+  Future<void> ignorerErreur(int id) async {
+    await _run<void>(() => _service.ignorerErreur(id));
+    await chargerErreurs();
+  }
+
+  // ── Lettrage ──
+  final lignesALettrer = <Map<String, dynamic>>[].obs;
+  final compteLettrage = '411'.obs;
+
+  Future<void> chargerLignesALettrer() async {
+    final r = await _run<List<Map<String, dynamic>>>(() => _service.lignesALettrer(compteLettrage.value));
+    if (r != null) lignesALettrer.value = r;
+  }
+
+  Future<bool> lettrer(List<int> ids) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.lettrer(ids), succes: 'compta_msg_lettering_done'.tr);
+    if (r != null) await chargerLignesALettrer();
+    return r != null;
+  }
+
+  Future<bool> annulerLettrage(String code) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.delettrer(code), succes: 'compta_msg_lettering_cancelled'.tr);
+    if (r != null) await chargerLignesALettrer();
+    return r != null;
+  }
+
+  // ── Rapprochement bancaire ──
+  final rapprochement = Rxn<Map<String, dynamic>>();
+
+  Future<void> chargerRapprochement(String compte, String dateReleve, int? soldeReleve) async {
+    rapprochement.value = await _run<Map<String, dynamic>?>(() => _service.rapprochement(compte, dateReleve, soldeReleve));
+  }
+
+  Future<bool> pointer(List<int> ids, String dateReleve) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.pointer(ids, dateReleve), succes: 'compta_msg_pointed'.tr);
+    return r != null;
+  }
+
+  Future<bool> depointer(List<int> ids) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.depointer(ids), succes: 'compta_msg_unpointed'.tr);
+    return r != null;
+  }
+
+  // ── Liquidation de TVA ──
+  Future<void> liquiderTva(int annee, int mois) async {
+    final r = await _run<Map<String, dynamic>?>(() => _service.liquiderTva(annee, mois));
+    if (r == null) return;
+    SnackbarHelper.success((r['ecritureCreee'] == true ? 'compta_msg_vat_posted' : 'compta_msg_vat_uptodate').tr);
+    await loadEcritures();
+  }
+
   // ── Écritures automatiques et contrôles ──
   final generationEnCours = false.obs;
   final derniereGeneration = Rxn<Map<String, dynamic>>();
@@ -153,8 +245,9 @@ class LedgerController extends GetxController {
       return;
     }
     derniereGeneration.value = r;
-    final erreurs = (r['erreurs'] as List).length;
-    SnackbarHelper.success(erreurs == 0 ? 'compta_msg_generation_ok'.tr : 'compta_msg_generation_errors'.trParams({'n': '$erreurs'}));
+    await chargerErreurs();
+    final nbErreurs = (r['erreurs'] as List).length;
+    SnackbarHelper.success(nbErreurs == 0 ? 'compta_msg_generation_ok'.tr : 'compta_msg_generation_errors'.trParams({'n': '$nbErreurs'}));
     await loadEcritures();
   }
 
@@ -188,8 +281,8 @@ class LedgerController extends GetxController {
   Future<String?> exporter(String chemin, Map<String, dynamic> query, String format, String nomFichier) async {
     final octets = await _run<List<int>>(() => _service.telecharger(chemin, {...query, 'boutiqueId': _boutiqueId}, format));
     if (octets == null) return null;
-    final ext = format == 'xlsx' ? 'xlsx' : 'csv';
-    final mime = format == 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv';
+    final ext = format == 'xlsx' ? 'xlsx' : (format == 'pdf' ? 'pdf' : 'csv');
+    final mime = format == 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : (format == 'pdf' ? 'application/pdf' : 'text/csv');
     return FileDownloadHelper.saveFile(bytes: Uint8List.fromList(octets), fileName: '$nomFichier.$ext', mimeType: mime);
   }
 
@@ -233,7 +326,11 @@ class LedgerController extends GetxController {
 
   Future<bool> cloturerExercice(int exerciceId, int valeurStock) async {
     final r = await _run(() => _service.cloturer(exerciceId, valeurStock), succes: 'compta_msg_year_closed'.tr);
-    if (r != null) await refreshAll();
+    if (r != null) {
+      final sauvegarde = r['sauvegarde'];
+      if (sauvegarde is Map && sauvegarde['fichier'] != null) SnackbarHelper.info('${'compta_msg_backup_done'.tr} : ${sauvegarde['fichier']}', duration: const Duration(seconds: 8));
+      await refreshAll();
+    }
     return r != null;
   }
 

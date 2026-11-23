@@ -10,15 +10,16 @@
  *   - une annulation ou une correction produit son écriture inverse sans logique propre à chaque cas ;
  *   - l'ordre dans lequel les postes ont synchronisé leurs données n'a pas d'importance.
  *
- * Ne s'exécute que sur le poste de référence (voir peutGenerer) : les autres reçoivent les écritures
- * par synchronisation. Ignore tout ce qui est antérieur à la date d'ouverture de la comptabilité.
+ * Les comptes utilisés viennent des règles d'imputation (regles-imputation.json + surcharges de l'utilisateur,
+ * voir regles.js). Ne s'exécute que sur le poste de référence (voir peutGenerer) : les autres reçoivent les
+ * écritures par synchronisation. Ignore tout ce qui est antérieur à la date d'ouverture de la comptabilité.
+ * Les opérations impossibles à comptabiliser sont consignées dans la file persistante des erreurs (compta_erreurs).
  */
 const installation = require('../utils/installation');
-const regles = require('./regles-imputation.json');
+const { DEFAUTS: regles, fusionner } = require('./regles');
 const { STATUTS_COMPTABILISES: STATUTS } = require('./compta-service');
 
 const DECALAGE_DOUALA_MS = 60 * 60 * 1000; // UTC+1 (Cameroun) : un jour comptable = un jour local
-const C = regles.comptes;
 
 /** Jour comptable (minuit UTC du jour local camerounais) d'un instant */
 function jourComptable(date) {
@@ -34,15 +35,16 @@ function peutGenerer() {
   return !id || id === 1;
 }
 
-const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Minuscules, sans accents, apostrophes ramenées à une espace : « Frais d'approche » → « frais d approche » */
+const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, ' ').toLowerCase();
 
 /** Compte de charge d'une catégorie de dépense (surcharge par catégorie, sinon mots-clés, sinon compte par défaut) */
-function compteDepense(categorie) {
-  const par = regles.depenses.parCategorie || {};
+function compteDepense(categorie, R = regles) {
+  const par = R.depenses.parCategorie || {};
   if (categorie && par[categorie.nom]) return par[categorie.nom];
   const texte = sansAccent(`${categorie?.nom || ''} ${categorie?.displayName || ''}`);
-  for (const [mot, compte] of regles.depenses.motsCles) if (texte.includes(sansAccent(mot))) return compte;
-  return regles.depenses.compteParDefaut;
+  for (const [mot, compte] of R.depenses.motsCles) if (texte.includes(sansAccent(mot))) return compte;
+  return R.depenses.compteParDefaut;
 }
 
 /** Agrège des lignes {compteNumero, tiersType, tiersId, net} (net = débit − crédit) en supprimant les nuls */
@@ -58,19 +60,26 @@ function agreger(lignes) {
 }
 
 // ───────────────────────────── Cibles par type de document ─────────────────────────────
+// Chaque fonction accepte en dernier argument les règles d'imputation (par défaut : celles livrées avec l'application).
 
-/** Vente : chiffre d'affaires et TVA, créance client, avance consommée, encaissement en caisse */
-function cibleVente(v) {
+/**
+ * Vente : chiffre d'affaires, remise accordée (709), TVA, créance client, avance consommée, encaissement en caisse.
+ * Avec remisesEnRrr, le chiffre d'affaires est comptabilisé avant remise et la remise va au compte 709.
+ */
+function cibleVente(v, R = regles) {
+  const C = R.comptes;
   if (v.statut !== 'terminee') return [];
   const total = Math.max(0, entier(v.montantTotal));
   const tva = Math.min(total, Math.max(0, entier(v.montantTva)));
   const ht = total - tva;
+  const remise = R.ventes && R.ventes.remisesEnRrr ? Math.max(0, entier(v.montantRemise)) : 0;
   const paye = Math.min(total, Math.max(0, entier(v.montantPaye)));
   const avance = Math.min(paye, Math.max(0, entier(v.avanceUtilisee)));
   const caisse = paye - avance;
   const client = v.clientId ? { tiersType: 'client', tiersId: v.clientId } : {};
   return agreger([
-    { compteNumero: C.ventesMarchandises, net: -ht },
+    { compteNumero: C.ventesMarchandises, net: -(ht + remise) },
+    { compteNumero: C.remisesAccordees, net: remise },
     { compteNumero: C.tvaFacturee, net: -tva },
     { compteNumero: C.clients, net: total - paye, ...client },
     { compteNumero: C.avancesClients, net: avance, ...client },
@@ -82,7 +91,8 @@ function cibleVente(v) {
  * Commande fournisseur : achats reçus, TVA récupérable, dette (ou avance versée) et règlements déjà effectués.
  * Quand la commande est marquée « TVA récupérable », les prix d'achat sont TTC : la TVA est extraite au taux par défaut.
  */
-function cibleCommande(c, tauxTva = 0) {
+function cibleCommande(c, tauxTva = 0, R = regles) {
+  const C = R.comptes;
   if (c.statut === 'annulee') return [];
   const valeur = entier(c.details.reduce((s, d) => s + (Number(d.quantiteRecue) || 0) * (Number(d.coutUnitaire) || 0), 0));
   const paye = Math.max(0, entier(c.montantPaye));
@@ -100,16 +110,17 @@ function cibleCommande(c, tauxTva = 0) {
   ]);
 }
 
-function cibleDepense(m, categorie) {
+function cibleDepense(m, categorie, R = regles) {
   if (m.statut === 'annule') return [];
   const montant = Math.max(0, entier(m.montant));
   return agreger([
-    { compteNumero: compteDepense(categorie), net: montant },
-    { compteNumero: C.caisse, net: -montant },
+    { compteNumero: compteDepense(categorie, R), net: montant },
+    { compteNumero: R.comptes.caisse, net: -montant },
   ]);
 }
 
-function cibleEcartCaisse(s) {
+function cibleEcartCaisse(s, R = regles) {
+  const C = R.comptes;
   const ecart = entier(s.ecart);
   if (!s.dateFermeture || ecart === 0) return [];
   return ecart < 0
@@ -117,20 +128,18 @@ function cibleEcartCaisse(s) {
     : agreger([{ compteNumero: C.caisse, net: ecart }, { compteNumero: C.ecartCaissePositif, net: -ecart }]);
 }
 
-const motsCaisse = regles.caisseManuelle;
-
 /**
  * Entrée ou sortie de caisse saisie à la main : le compte de contrepartie se devine au libellé (apport, banque...),
  * à défaut c'est un compte d'attente à justifier.
  */
-function cibleMouvementCaisse(m) {
+function cibleMouvementCaisse(m, R = regles) {
   const montant = Math.max(0, entier(m.montant));
   const entree = m.type === 'entree';
   const texte = sansAccent(m.description);
-  const trouve = motsCaisse.motsCles.find(([mot]) => texte.includes(sansAccent(mot)));
-  const contrepartie = trouve ? trouve[1] : (entree ? motsCaisse.attenteEntree : motsCaisse.attenteSortie);
+  const trouve = R.caisseManuelle.motsCles.find(([mot]) => texte.includes(sansAccent(mot)));
+  const contrepartie = trouve ? trouve[1] : (entree ? R.caisseManuelle.attenteEntree : R.caisseManuelle.attenteSortie);
   return agreger([
-    { compteNumero: C.caisse, net: entree ? montant : -montant },
+    { compteNumero: R.comptes.caisse, net: entree ? montant : -montant },
     { compteNumero: contrepartie, net: entree ? -montant : montant },
   ]);
 }
@@ -142,16 +151,16 @@ function mouvementDejaCouvert(meta) {
 }
 
 /** Argent versé en caisse par un client sans lien avec une vente (dette, dépôt d'avance) */
-function cibleCaisseClient(montant, compteCredite, clientId) {
+function cibleCaisseClient(montant, compteCredite, clientId, R = regles) {
   const m = Math.max(0, entier(montant));
-  return agreger([{ compteNumero: C.caisse, net: m }, { compteNumero: compteCredite, net: -m, tiersType: 'client', tiersId: clientId }]);
+  return agreger([{ compteNumero: R.comptes.caisse, net: m }, { compteNumero: compteCredite, net: -m, tiersType: 'client', tiersId: clientId }]);
 }
 
-function cibleReglementFournisseur(montant, fournisseurId) {
+function cibleReglementFournisseur(montant, fournisseurId, R = regles) {
   const m = Math.max(0, entier(montant));
   return agreger([
-    { compteNumero: C.fournisseurs, net: m, tiersType: 'fournisseur', tiersId: fournisseurId },
-    { compteNumero: C.caisse, net: -m },
+    { compteNumero: R.comptes.fournisseurs, net: m, tiersType: 'fournisseur', tiersId: fournisseurId },
+    { compteNumero: R.comptes.caisse, net: -m },
   ]);
 }
 
@@ -164,6 +173,11 @@ class MoteurAuto {
     this.dernierRapport = null;
     this._enCours = false;
     this._timer = null;
+  }
+
+  /** Règles d'imputation effectives (défauts + surcharges enregistrées) */
+  async regles() {
+    return fusionner(await this.compta.getParametres());
   }
 
   /** Net (débit − crédit) déjà comptabilisé, par document source puis par compte/tiers */
@@ -224,7 +238,7 @@ class MoteurAuto {
       date = modif > jourDoc ? modif : jourDoc;
     }
 
-    const nbExistantes = await this.prisma.comptaEcriture.count({ where: { sourceType, sourceId } });
+    const nbExistantes = premiere ? 0 : await this.prisma.comptaEcriture.count({ where: { sourceType, sourceId } });
     const creer = (dateEcriture) => this.compta.creerEcriture({
       journalCode,
       dateEcriture,
@@ -252,6 +266,68 @@ class MoteurAuto {
     return 'cree';
   }
 
+  // ───────────────────────────── File persistante des erreurs ─────────────────────────────
+
+  async _chargerErreursOuvertes() {
+    try {
+      const lignes = await this.prisma.comptaErreur.findMany({ where: { statut: { in: ['ouverte', 'ignoree'] } } });
+      return new Map(lignes.map((e) => [`${e.sourceType}|${e.sourceId}`, e]));
+    } catch (e) {
+      console.warn('⚠️  [Compta] file des erreurs illisible :', e.message);
+      return new Map();
+    }
+  }
+
+  async _consignerErreur(ouvertes, type, id, e) {
+    try {
+      const cle = `${type}|${id}`;
+      const existante = ouvertes.get(cle);
+      const maintenant = new Date();
+      if (existante) {
+        const maj = await this.prisma.comptaErreur.update({
+          where: { id: existante.id },
+          data: { message: e.message, code: e.code || null, occurrences: { increment: 1 }, dateDerniere: maintenant },
+        });
+        ouvertes.set(cle, maj);
+      } else {
+        const cree = await this.prisma.comptaErreur.upsert({
+          where: { sourceType_sourceId: { sourceType: type, sourceId: id } },
+          create: { sourceType: type, sourceId: id, message: e.message, code: e.code || null },
+          update: { message: e.message, code: e.code || null, statut: 'ouverte', occurrences: { increment: 1 }, dateDerniere: maintenant },
+        });
+        ouvertes.set(cle, cree);
+      }
+    } catch (err) {
+      console.warn('⚠️  [Compta] erreur de génération non consignée :', err.message);
+    }
+  }
+
+  async _resoudreErreur(ouvertes, type, id) {
+    const cle = `${type}|${id}`;
+    const existante = ouvertes.get(cle);
+    if (!existante || existante.statut === 'ignoree') return;
+    try {
+      await this.prisma.comptaErreur.update({ where: { id: existante.id }, data: { statut: 'resolue', dateDerniere: new Date() } });
+      ouvertes.delete(cle);
+    } catch (err) {
+      console.warn('⚠️  [Compta] erreur non marquée résolue :', err.message);
+    }
+  }
+
+  /** Erreurs de génération encore à traiter (ou, avec statut, d'un autre état) */
+  async listerErreurs({ statut = 'ouverte' } = {}) {
+    return this.prisma.comptaErreur.findMany({ where: statut === 'toutes' ? {} : { statut }, orderBy: { dateDerniere: 'desc' }, take: 500 });
+  }
+
+  async ignorerErreur(id) {
+    const e = await this.prisma.comptaErreur.findUnique({ where: { id: Number(id) } });
+    if (!e) {
+      const { ComptaError } = require('./compta-service');
+      throw new ComptaError('Erreur introuvable', 404);
+    }
+    return this.prisma.comptaErreur.update({ where: { id: e.id }, data: { statut: 'ignoree' } });
+  }
+
   async _traiter(rapport, type, documents, extraire) {
     const deja = await this._dejaComptabilise(type);
     for (const doc of documents) {
@@ -260,9 +336,11 @@ class MoteurAuto {
       try {
         const resultat = await this.rapprocherDocument({ sourceType: type, deja, ouverture: rapport.ouverture, ...extraire(doc) });
         if (resultat === 'cree') bilan.ecritures += 1;
+        await this._resoudreErreur(rapport.erreursOuvertes, type, doc.id);
       } catch (e) {
         bilan.erreurs += 1;
         rapport.erreurs.push({ type, id: doc.id, message: e.message, code: e.code || null });
+        await this._consignerErreur(rapport.erreursOuvertes, type, doc.id, e);
       }
     }
   }
@@ -279,35 +357,37 @@ class MoteurAuto {
     try {
       const params = await this.compta.getParametres();
       if (!params.ouvertureValidee || !params.dateOuverture) return { ignore: 'ouverture de la comptabilité non enregistrée' };
+      const R = fusionner(params);
+      const C = R.comptes;
       const ouverture = jourComptable(params.dateOuverture);
       const depuis = new Date(ouverture.getTime() - 2 * 24 * 3600 * 1000);
-      const rapport = { ouverture, parType: {}, erreurs: [], debut: new Date(debut) };
+      const rapport = { ouverture, parType: {}, erreurs: [], debut: new Date(debut), erreursOuvertes: await this._chargerErreursOuvertes() };
       const tauxTva = params.assujettiTva ? Number(params.tauxTvaDefaut) || 0 : 0;
       const p = this.prisma;
 
       // Ventes
       await this._traiter(rapport, 'vente', await p.vente.findMany({ where: { dateVente: { gte: depuis } }, orderBy: { id: 'asc' } }), (v) => ({
-        sourceId: v.id, journalCode: regles.journaux.ventes, dateDocument: v.dateVente, dateModification: v.dateModification,
-        libelle: `Vente ${v.numeroVente}`, boutiqueId: v.boutiqueId, cible: cibleVente(v),
+        sourceId: v.id, journalCode: R.journaux.ventes, dateDocument: v.dateVente, dateModification: v.dateModification,
+        libelle: `Vente ${v.numeroVente}`, boutiqueId: v.boutiqueId, cible: cibleVente(v, R),
       }));
 
       // Commandes fournisseurs
       await this._traiter(rapport, 'achat', await p.commandeApprovisionnement.findMany({ where: { dateCommande: { gte: depuis } }, include: { details: true }, orderBy: { id: 'asc' } }), (c) => ({
-        sourceId: c.id, journalCode: regles.journaux.achats, dateDocument: c.dateCommande, dateModification: c.dateModification,
-        libelle: `Commande ${c.numeroCommande}`, boutiqueId: c.boutiqueId, cible: cibleCommande(c, tauxTva),
+        sourceId: c.id, journalCode: R.journaux.achats, dateDocument: c.dateCommande, dateModification: c.dateModification,
+        libelle: `Commande ${c.numeroCommande}`, boutiqueId: c.boutiqueId, cible: cibleCommande(c, tauxTva, R),
       }));
 
       // Dépenses
       const categories = new Map((await p.movementCategory.findMany()).map((c) => [c.id, c]));
       await this._traiter(rapport, 'depense', await p.financialMovement.findMany({ where: { date: { gte: depuis } }, orderBy: { id: 'asc' } }), (m) => ({
-        sourceId: m.id, journalCode: regles.journaux.caisse, dateDocument: m.date, dateModification: m.dateModification,
-        libelle: `Dépense ${m.reference} — ${m.description}`, boutiqueId: m.boutiqueId, cible: cibleDepense(m, categories.get(m.categorieId)),
+        sourceId: m.id, journalCode: R.journaux.caisse, dateDocument: m.date, dateModification: m.dateModification,
+        libelle: `Dépense ${m.reference} — ${m.description}`, boutiqueId: m.boutiqueId, cible: cibleDepense(m, categories.get(m.categorieId), R),
       }));
 
       // Écarts de caisse à la fermeture des sessions
       await this._traiter(rapport, 'ecart_caisse', await p.cashSession.findMany({ where: { dateFermeture: { gte: depuis } }, orderBy: { id: 'asc' } }), (s) => ({
-        sourceId: s.id, journalCode: regles.journaux.caisse, dateDocument: s.dateFermeture, dateModification: s.dateModification,
-        libelle: `Écart de caisse — session ${s.id}`, boutiqueId: s.boutiqueId, cible: cibleEcartCaisse(s),
+        sourceId: s.id, journalCode: R.journaux.caisse, dateDocument: s.dateFermeture, dateModification: s.dateModification,
+        libelle: `Écart de caisse — session ${s.id}`, boutiqueId: s.boutiqueId, cible: cibleEcartCaisse(s, R),
       }));
 
       // Paiements directs d'un client (hors vente) : mouvement de caisse « paiement_client »
@@ -321,16 +401,16 @@ class MoteurAuto {
         else if (!mouvementDejaCouvert(meta)) mouvementsManuels.push(m);
       }
       await this._traiter(rapport, 'reglement_client', paiementsClients.map((x) => ({ id: x.m.id, ...x })), (x) => ({
-        sourceId: x.m.id, journalCode: regles.journaux.caisse, dateDocument: x.m.dateCreation, dateModification: null,
+        sourceId: x.m.id, journalCode: R.journaux.caisse, dateDocument: x.m.dateCreation, dateModification: null,
         libelle: x.m.description || `Règlement client ${x.clientId}`, boutiqueId: x.m.boutiqueId,
-        cible: cibleCaisseClient(x.m.montant, C.clients, x.clientId),
+        cible: cibleCaisseClient(x.m.montant, C.clients, x.clientId, R),
       }));
 
       // Entrées et sorties de caisse saisies à la main (apports, retraits, remises en banque...)
       await this._traiter(rapport, 'mouvement_caisse', mouvementsManuels, (m) => ({
-        sourceId: m.id, journalCode: regles.journaux.caisse, dateDocument: m.dateCreation, dateModification: null,
+        sourceId: m.id, journalCode: R.journaux.caisse, dateDocument: m.dateCreation, dateModification: null,
         libelle: m.description || (m.type === 'entree' ? 'Entrée de caisse' : 'Sortie de caisse'), boutiqueId: m.boutiqueId,
-        cible: cibleMouvementCaisse(m),
+        cible: cibleMouvementCaisse(m, R),
       }));
 
       // Mouvements du compte client : dépôts d'avance (hors paiement de dette, déjà porté par les ventes)
@@ -339,9 +419,9 @@ class MoteurAuto {
         where: { typeCompte: 'client', typeTransaction: 'depot', dateTransaction: { gte: depuis } }, orderBy: { id: 'asc' },
       })).filter((t) => comptesClients.has(t.compteId));
       await this._traiter(rapport, 'depot_client', depots, (t) => ({
-        sourceId: t.id, journalCode: regles.journaux.caisse, dateDocument: t.dateTransaction, dateModification: null,
+        sourceId: t.id, journalCode: R.journaux.caisse, dateDocument: t.dateTransaction, dateModification: null,
         libelle: t.description || 'Dépôt client', boutiqueId: t.boutiqueId,
-        cible: cibleCaisseClient(t.montant, C.avancesClients, comptesClients.get(t.compteId)),
+        cible: cibleCaisseClient(t.montant, C.avancesClients, comptesClients.get(t.compteId), R),
       }));
 
       // Règlements fournisseurs non rattachés à une commande (ceux d'une commande sont dans montantPaye)
@@ -350,11 +430,12 @@ class MoteurAuto {
         where: { typeCompte: 'fournisseur', typeTransaction: { in: ['paiement', 'credit'] }, dateTransaction: { gte: depuis } }, orderBy: { id: 'asc' },
       })).filter((t) => comptesFournisseurs.has(t.compteId) && t.referenceType !== 'approvisionnement');
       await this._traiter(rapport, 'reglement_fournisseur', reglements, (t) => ({
-        sourceId: t.id, journalCode: regles.journaux.caisse, dateDocument: t.dateTransaction, dateModification: null,
+        sourceId: t.id, journalCode: R.journaux.caisse, dateDocument: t.dateTransaction, dateModification: null,
         libelle: t.description || 'Règlement fournisseur', boutiqueId: t.boutiqueId,
-        cible: cibleReglementFournisseur(t.montant, comptesFournisseurs.get(t.compteId)),
+        cible: cibleReglementFournisseur(t.montant, comptesFournisseurs.get(t.compteId), R),
       }));
 
+      delete rapport.erreursOuvertes;
       rapport.duree = Date.now() - debut;
       rapport.fin = new Date();
       this.dernierRapport = rapport;
@@ -382,9 +463,11 @@ class MoteurAuto {
 
   /**
    * Compare les soldes tenus en comptabilité aux soldes « de gestion » : comptes clients, comptes
-   * fournisseurs et caisses. Un écart signale une opération que le moteur ne sait pas (encore) traduire.
+   * fournisseurs et caisses. Un écart signale une opération que le moteur ne sait pas (encore) traduire,
+   * ou une anomalie des données de gestion — la caisse précise alors les ventes payées sans session de caisse.
    */
   async controles() {
+    const C = (await this.regles()).comptes;
     const comptes = new Map((await this.prisma.comptaCompte.findMany({ select: { id: true, numero: true } })).map((x) => [x.numero, x.id]));
     // Net (débit − crédit) d'un compte, par tiers (null = tous les tiers confondus)
     const net = async (numero, tiersType) => {
@@ -422,11 +505,23 @@ class MoteurAuto {
     const caisseComptable = [...(await net(C.caisse)).values()].reduce((x, y) => x + y, 0);
     const caisseGestion = entier((await this.prisma.cashRegister.aggregate({ _sum: { soldeActuel: true } }))._sum.soldeActuel);
 
+    // Une vente payée sans session de caisse n'entre dans aucune caisse : la comptabilité la voit, pas la gestion
+    const params = await this.compta.getParametres();
+    let ventesSansSession = { nombre: 0, montant: 0 };
+    if (params.dateOuverture) {
+      const ventes = await this.prisma.vente.findMany({
+        where: { statut: 'terminee', sessionId: null, dateVente: { gte: params.dateOuverture } }, select: { montantPaye: true, avanceUtilisee: true },
+      });
+      ventesSansSession = { nombre: ventes.length, montant: ventes.reduce((s, v) => s + Math.max(0, entier(v.montantPaye) - entier(v.avanceUtilisee)), 0) };
+    }
+    const erreursOuvertes = await this.prisma.comptaErreur.count({ where: { statut: 'ouverte' } }).catch(() => 0);
+
     return {
       clients,
       fournisseurs,
-      caisse: { comptabilite: caisseComptable, gestion: caisseGestion, ecart: caisseComptable - caisseGestion },
-      coherent: clients.length === 0 && fournisseurs.length === 0 && caisseComptable === caisseGestion,
+      caisse: { comptabilite: caisseComptable, gestion: caisseGestion, ecart: caisseComptable - caisseGestion, ventesSansSession },
+      erreursOuvertes,
+      coherent: clients.length === 0 && fournisseurs.length === 0 && caisseComptable === caisseGestion && erreursOuvertes === 0,
     };
   }
 }

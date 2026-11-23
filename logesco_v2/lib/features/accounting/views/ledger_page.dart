@@ -6,6 +6,8 @@ import 'ledger_entry_form_page.dart';
 import 'ledger_opening_dialog.dart';
 import 'ledger_states_page.dart';
 import 'ledger_assets_page.dart';
+import 'ledger_extras_tabs.dart';
+import 'ledger_rules_page.dart';
 
 String _jour(dynamic iso) {
   final d = DateTime.tryParse((iso ?? '').toString());
@@ -30,6 +32,8 @@ class LedgerPage extends StatelessWidget {
         if (expert) MapEntry('compta_tab_ledger'.tr, _LedgerTab(c)),
         if (expert) MapEntry('compta_tab_balance'.tr, _BalanceTab(c)),
         if (expert) MapEntry('compta_tab_assets'.tr, const LedgerAssetsTab()),
+        if (expert) MapEntry('compta_tab_lettering'.tr, const LedgerLetteringTab()),
+        if (expert) MapEntry('compta_tab_reconciliation'.tr, const LedgerReconciliationTab()),
         MapEntry(expert ? 'compta_tab_fiscal_years'.tr : 'compta_tab_settings'.tr, _FiscalYearsTab(c)),
       ];
       return DefaultTabController(
@@ -100,7 +104,7 @@ class _EntriesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !c.peut('CREATE') ? null : FloatingActionButton.extended(
         backgroundColor: Colors.green.shade600,
         foregroundColor: Colors.white,
         onPressed: () async {
@@ -202,6 +206,7 @@ class _EntriesTab extends StatelessWidget {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (statut == 'brouillon' && e['origine'] == 'manuelle') ...[
+              if (c.peut('VALIDATE'))
               ElevatedButton.icon(
                 icon: const Icon(Icons.check),
                 label: Text('compta_validate'.tr),
@@ -210,6 +215,7 @@ class _EntriesTab extends StatelessWidget {
                   await c.valider(e['id'] as int);
                 },
               ),
+              if (c.peut('CREATE'))
               OutlinedButton.icon(
                 icon: const Icon(Icons.edit),
                 label: Text('edit'.tr),
@@ -219,6 +225,7 @@ class _EntriesTab extends StatelessWidget {
                   c.loadEcritures();
                 },
               ),
+              if (c.peut('CREATE'))
               OutlinedButton.icon(
                 icon: const Icon(Icons.delete, color: Colors.red),
                 label: Text('delete'.tr),
@@ -228,7 +235,7 @@ class _EntriesTab extends StatelessWidget {
                 },
               ),
             ],
-            if (statut == 'validee' && e['origine'] != 'contrepassation')
+            if (statut == 'validee' && e['origine'] != 'contrepassation' && c.peut('VALIDATE'))
               OutlinedButton.icon(
                 icon: const Icon(Icons.undo),
                 label: Text('compta_reverse'.tr),
@@ -268,7 +275,7 @@ class _ChartTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: !c.peut('CREATE') ? null : FloatingActionButton(
         backgroundColor: Colors.green.shade600,
         foregroundColor: Colors.white,
         onPressed: () => _ajouter(context),
@@ -517,7 +524,7 @@ class _FiscalYearsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !c.peut('MANAGE') ? null : FloatingActionButton.extended(
         backgroundColor: Colors.green.shade600,
         foregroundColor: Colors.white,
         onPressed: () => _nouvelExercice(context),
@@ -538,18 +545,20 @@ class _FiscalYearsTab extends StatelessWidget {
                       DropdownMenuItem(value: 'normal', child: Text('compta_regime_normal'.tr)),
                       DropdownMenuItem(value: 'smt', child: Text('compta_regime_smt'.tr)),
                     ],
-                    onChanged: (v) => c.changerParametres({'regime': v}),
+                    onChanged: c.peut('MANAGE') ? (v) => c.changerParametres({'regime': v}) : null,
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('compta_expert_mode'.tr),
                     value: c.modeExpert,
-                    onChanged: (v) => c.changerParametres({'modeAffichage': v ? 'expert' : 'simple'}),
+                    onChanged: c.peut('MANAGE') ? (v) => c.changerParametres({'modeAffichage': v ? 'expert' : 'simple'}) : null,
                   ),
-                  if (c.modeExpert)
+                  if (c.modeExpert && c.peut('MANAGE'))
                     OutlinedButton.icon(icon: const Icon(Icons.history), label: Text('compta_audit_title'.tr), onPressed: () => _afficherAudit(context)),
-                  if (!c.ouvertureFaite)
+                  if (c.modeExpert)
+                    OutlinedButton.icon(icon: const Icon(Icons.rule), label: Text('compta_rules_title'.tr), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LedgerRulesPage()))),
+                  if (!c.ouvertureFaite && c.peut('MANAGE'))
                     ElevatedButton.icon(
                       icon: const Icon(Icons.flag),
                       label: Text('compta_opening_start'.tr),
@@ -565,8 +574,6 @@ class _FiscalYearsTab extends StatelessWidget {
   }
 
   Widget _automatique(BuildContext context) {
-    final r = c.derniereGeneration.value;
-    final erreurs = r == null ? <dynamic>[] : (r['erreurs'] as List? ?? []);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -576,6 +583,7 @@ class _FiscalYearsTab extends StatelessWidget {
           Text('compta_auto_help'.tr, style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
+            if (c.peut('MANAGE'))
             ElevatedButton.icon(
               icon: c.generationEnCours.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_fix_high),
               label: Text('compta_auto_run'.tr),
@@ -590,11 +598,16 @@ class _FiscalYearsTab extends StatelessWidget {
               },
             ),
           ]),
-          if (r != null) ...[
-            const SizedBox(height: 8),
-            Text('${'compta_auto_errors'.tr} : ${erreurs.length}', style: TextStyle(color: erreurs.isEmpty ? Colors.green : Colors.red)),
-            for (final e in erreurs.take(5)) Text('• ${e['type']} #${e['id']} : ${e['message']}', style: const TextStyle(fontSize: 12)),
-          ],
+          const SizedBox(height: 8),
+          Text('${'compta_auto_errors'.tr} : ${c.erreurs.length}', style: TextStyle(color: c.erreurs.isEmpty ? Colors.green : Colors.red)),
+          for (final e in c.erreurs.take(8))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('${e['sourceType']} #${e['sourceId']}  ×${e['occurrences']}', style: const TextStyle(fontSize: 13)),
+              subtitle: Text('${e['message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+              trailing: c.peut('MANAGE') ? TextButton(onPressed: () => c.ignorerErreur(e['id'] as int), child: Text('compta_error_ignore'.tr)) : null,
+            ),
         ]),
       ),
     );
@@ -622,6 +635,13 @@ class _FiscalYearsTab extends StatelessWidget {
             Text(k['coherent'] == true ? 'compta_controls_ok'.tr : 'compta_controls_ko'.tr, style: TextStyle(fontWeight: FontWeight.bold, color: k['coherent'] == true ? Colors.green : Colors.orange)),
             const SizedBox(height: 8),
             if ((caisse['ecart'] as num) != 0) ligne('compta_controls_cash'.tr, caisse),
+            if (((caisse['ventesSansSession'] ?? {})['nombre'] ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('${'compta_controls_no_session'.tr} : ${caisse['ventesSansSession']['nombre']} / ${formatFcfa(caisse['ventesSansSession']['montant'] as num)} FCFA', style: const TextStyle(fontSize: 12, color: Colors.orange)),
+              ),
+            if (((k['erreursOuvertes'] ?? 0) as num) > 0)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${'compta_auto_errors'.tr} : ${k['erreursOuvertes']}', style: const TextStyle(fontSize: 12, color: Colors.red))),
             for (final x in clients) ligne('${'compta_controls_customer'.tr} : ${x['nom']}', x),
             for (final x in fournisseurs) ligne('${'compta_controls_supplier'.tr} : ${x['nom']}', x),
           ]),
@@ -644,7 +664,8 @@ class _FiscalYearsTab extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(icon: const Icon(Icons.calculate), label: Text('compta_depreciation_run'.tr), onPressed: () => c.calculerDotations(ex['id'] as int)),
+                if (c.peut('VALIDATE')) OutlinedButton.icon(icon: const Icon(Icons.calculate), label: Text('compta_depreciation_run'.tr), onPressed: () => c.calculerDotations(ex['id'] as int)),
+                if (c.peut('CLOSE'))
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600, foregroundColor: Colors.white),
                   icon: const Icon(Icons.lock),
@@ -659,7 +680,7 @@ class _FiscalYearsTab extends StatelessWidget {
                 avatar: Icon(p['statut'] == 'verrouillee' ? Icons.lock : Icons.lock_open, size: 16),
                 label: Text('${p['mois']}'),
                 selected: p['statut'] == 'verrouillee',
-                onSelected: ex['statut'] == 'ouvert' ? (v) => c.basculerPeriode(ex['id'] as int, p['mois'] as int, v) : null,
+                onSelected: ex['statut'] == 'ouvert' && c.peut('CLOSE') ? (v) => c.basculerPeriode(ex['id'] as int, p['mois'] as int, v) : null,
               ),
           ]),
         ]),

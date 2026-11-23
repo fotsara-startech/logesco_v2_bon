@@ -229,7 +229,7 @@ test('routes : JSON, CSV et Excel pour un même état, format invalide refusé',
   assert.strictEqual(tab.data.titre, 'Compte de résultat');
   assert.ok(tab.data.colonnes.length === 2 && tab.data.lignes.length > 10);
 
-  assert.strictEqual((await fetch(`${base}/etats/bilan?format=pdf`, { headers: h })).status, 400);
+  assert.strictEqual((await fetch(`${base}/etats/bilan?format=docx`, { headers: h })).status, 400);
   assert.strictEqual((await fetch(`${base}/etats/tva?annee=2027&mois=15`, { headers: h })).status, 400);
   const gl = await fetch(`${base}/grand-livre?compte=571&format=csv`, { headers: h });
   assert.match(await gl.text(), /Solde reporté/);
