@@ -11,6 +11,7 @@ import '../../../../../core/config/app_config.dart';
 import 'secure_time_service.dart';
 import '../license_log.dart';
 import '../license_key_backup.dart';
+import '../trial_marker.dart';
 
 /// Modes de dégradation de l'application
 enum DegradationMode {
@@ -41,6 +42,9 @@ class SubscriptionManager implements ISubscriptionManager {
   // Clés de stockage sécurisé
   static const String _trialStartKey = 'trial_start_date';
   static const String _trialActiveKey = 'trial_active';
+  /// Témoin « un essai a déjà été consommé sur ce poste » : n'est écrit qu'une fois, jamais remis à zéro sauf
+  /// par resetLicenseData (support client). Empêche qu'un essai expiré soit relancé.
+  static const String _trialEverUsedKey = 'trial_ever_used';
   static const String _lastValidationKey = 'last_validation';
   static const String _gracePeriodStartKey = 'grace_period_start';
 
@@ -75,6 +79,9 @@ class SubscriptionManager implements ISubscriptionManager {
 
   /// Copie durable de la clé de licence (hors du coffre de Windows) : permet de restaurer la licence seule
   final LicenseKeyBackup _keyBackup;
+
+  /// Second témoin de l'essai, hors du stockage sécurisé (voir trial_marker.dart)
+  final TrialMarker _trialMarker;
   DateTime? _derniereRestauration;
 
   SubscriptionManager({
@@ -84,12 +91,14 @@ class SubscriptionManager implements ISubscriptionManager {
     FlutterSecureStorage? secureStorage,
     SecureTimeService? secureTimeService,
     LicenseKeyBackup? keyBackup,
+    TrialMarker? trialMarker,
   })  : _licenseService = licenseService,
         _deviceService = deviceService,
         _cryptoService = cryptoService,
         _secureStorage = secureStorage ?? const FlutterSecureStorage(),
         _secureTimeService = secureTimeService ?? SecureTimeService(),
-        _keyBackup = keyBackup ?? LicenseKeyBackup();
+        _keyBackup = keyBackup ?? LicenseKeyBackup(),
+        _trialMarker = trialMarker ?? TrialMarker();
 
   @override
   Stream<SubscriptionStatus> get statusStream => _statusController.stream;
@@ -101,6 +110,9 @@ class SubscriptionManager implements ISubscriptionManager {
     try {
       // Initialiser le SecureTimeService (NTP check au démarrage UNIQUEMENT)
       await _secureTimeService.initialize();
+
+      // Recoupe le stockage sécurisé et le témoin local : un des deux vidés ne doit pas redonner un essai neuf
+      await _reconcilierTemoinEssai();
 
       // Vérifier si c'est le premier lancement
       final isFirstLaunch = await _isFirstLaunch();
@@ -228,8 +240,10 @@ class SubscriptionManager implements ISubscriptionManager {
         await _secureTimeService.recordFirstActivation(DateTime.now());
       }
 
-      // Désactiver la période d'essai
+      // Désactiver la période d'essai (et la marquer comme consommée : sans licence, elle ne repart pas)
       await _secureStorage.write(key: _trialActiveKey, value: 'false');
+      await _secureStorage.write(key: _trialEverUsedKey, value: 'true');
+      await _reconcilierTemoinEssai();
 
       // Invalider TOUT le cache pour forcer le rechargement immédiat
       _invalidateCache();
@@ -264,17 +278,23 @@ class SubscriptionManager implements ISubscriptionManager {
       return;
     }
 
-    // CORRECTION: Permettre de redémarrer un essai si aucune licence n'est présente
-    // Cela corrige le problème d'accès gratuit de 7 jours qui ne fonctionne pas
+    // Un seul essai par poste : si un essai a déjà été consommé (témoin posé, ou date de début présente sur une
+    // installation antérieure au témoin), on ne le relance PAS.
+    if (await _isTrialAlreadyUsed()) {
+      LicenseLog.log('essai', 'nouvel essai refusé : un essai a déjà été consommé sur ce poste');
+      return;
+    }
 
-    // Stocker la date de début d'essai (écrase l'ancienne si elle existe)
+    // Stocker la date de début d'essai
     await _secureStorage.write(
       key: _trialStartKey,
       value: now.toIso8601String(),
     );
 
-    // Marquer l'essai comme actif
+    // Marquer l'essai comme actif, et comme consommé (ne pourra plus être relancé)
     await _secureStorage.write(key: _trialActiveKey, value: 'true');
+    await _secureStorage.write(key: _trialEverUsedKey, value: 'true');
+    await _trialMarker.save(now);
 
     // Nettoyer toute période de grâce précédente
     await _secureStorage.delete(key: _gracePeriodStartKey);
@@ -648,9 +668,8 @@ class SubscriptionManager implements ISubscriptionManager {
     final storedLicense = await _licenseService.getStoredLicense();
     final isCurrentlyTrialActive = await isTrialActive();
 
-    // CORRECTION: Peut démarrer un essai si aucune licence et pas d'essai actif
-    // Cela permet de redémarrer l'accès gratuit même si un essai a déjà été utilisé
-    return storedLicense == null && !isCurrentlyTrialActive;
+    // Un essai n'est possible que s'il n'y a ni licence, ni essai en cours, ni essai déjà consommé
+    return storedLicense == null && !isCurrentlyTrialActive && !await _isTrialAlreadyUsed();
   }
 
   /// Obtient la date de début de la période d'essai
@@ -672,6 +691,8 @@ class SubscriptionManager implements ISubscriptionManager {
   /// Force l'expiration de la période d'essai
   Future<void> expireTrial() async {
     await _secureStorage.write(key: _trialActiveKey, value: 'false');
+    await _secureStorage.write(key: _trialEverUsedKey, value: 'true');
+    await _reconcilierTemoinEssai();
 
     // Mettre à jour le statut
     final expiredStatus = SubscriptionStatus(
@@ -913,7 +934,47 @@ class SubscriptionManager implements ISubscriptionManager {
     final trialStartStr = await _secureStorage.read(key: _trialStartKey);
     final storedLicense = await _licenseService.getStoredLicense();
 
-    return trialStartStr == null && storedLicense == null;
+    // Témoin « essai déjà consommé » présent : ce n'est plus un premier lancement, même si la date de début a disparu
+    final dejaUtilise = await _secureStorage.read(key: _trialEverUsedKey) == 'true';
+
+    return trialStartStr == null && storedLicense == null && !dejaUtilise;
+  }
+
+  /// Un essai a déjà été consommé sur ce poste : témoin posé, ou date de début présente (installations
+  /// antérieures à l'introduction du témoin).
+  Future<bool> _isTrialAlreadyUsed() async {
+    if (await _secureStorage.read(key: _trialEverUsedKey) == 'true') return true;
+    if (await _secureStorage.read(key: _trialStartKey) != null) return true;
+    return await _trialMarker.load() != null;
+  }
+
+  /// Recoupe les deux témoins de l'essai (stockage sécurisé + fichier local) pour qu'en vider un seul ne redonne
+  /// pas 7 jours : le témoin qui reste restaure l'autre, avec la date de début la PLUS ANCIENNE des deux.
+  Future<void> _reconcilierTemoinEssai() async {
+    try {
+      final marqueur = await _trialMarker.load();
+      final debutSecureStr = await _secureStorage.read(key: _trialStartKey);
+      final debutSecure = debutSecureStr == null ? null : DateTime.tryParse(debutSecureStr);
+
+      if (marqueur == null && debutSecure == null) return; // jamais d'essai sur ce poste
+
+      final debut = (marqueur != null && debutSecure != null) ? (marqueur.isBefore(debutSecure) ? marqueur : debutSecure) : (marqueur ?? debutSecure!);
+
+      if (debutSecure == null || debut.isBefore(debutSecure)) {
+        LicenseLog.log('essai', 'date de début d\'essai restaurée depuis le témoin local ($debut)');
+        await _secureStorage.write(key: _trialStartKey, value: debut.toIso8601String());
+        // Actif : isTrialActive() compare ensuite la date aux 7 jours, il expirera donc normalement
+        await _secureStorage.write(key: _trialActiveKey, value: 'true');
+      }
+      if (await _secureStorage.read(key: _trialEverUsedKey) != 'true') {
+        await _secureStorage.write(key: _trialEverUsedKey, value: 'true');
+      }
+      if (marqueur == null || debut.isBefore(marqueur)) {
+        await _trialMarker.save(debut);
+      }
+    } catch (e) {
+      LicenseLog.error('essai', 'recoupement des témoins d\'essai en échec', e);
+    }
   }
 
   void _startPeriodicValidation() {
@@ -1157,7 +1218,8 @@ class SubscriptionManager implements ISubscriptionManager {
       // Supprimer les données de période d'essai
       await _secureStorage.delete(key: _trialStartKey);
       await _secureStorage.delete(key: _trialActiveKey);
-      await _secureStorage.delete(key: 'trial_ever_used');
+      await _secureStorage.delete(key: _trialEverUsedKey);
+      await _trialMarker.clear();
 
       // Supprimer les données de validation
       await _secureStorage.delete(key: _lastValidationKey);

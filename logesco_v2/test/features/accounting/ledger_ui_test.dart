@@ -206,7 +206,7 @@ void main() {
     testWidgets('les erreurs de génération persistantes sont listées avec leur compteur', (tester) async {
       await _monter(tester, const LedgerPage(), mode: 'expert');
       await _ouvrirOnglet(tester, 'compta_tab_fiscal_years');
-      expect(find.textContaining('vente #12'), findsOneWidget);
+      expect(find.textContaining('#12'), findsOneWidget);
       expect(find.textContaining('×3'), findsOneWidget);
       expect(find.text('compta_error_ignore'), findsOneWidget);
     });

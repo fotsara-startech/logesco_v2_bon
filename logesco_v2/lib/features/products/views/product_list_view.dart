@@ -9,6 +9,7 @@ import '../widgets/product_card.dart';
 import '../widgets/product_search_bar.dart';
 import '../widgets/product_filter_bar.dart';
 import '../widgets/product_price_alert.dart';
+import '../widgets/trial_limit_banner.dart';
 import '../widgets/product_sort_bar.dart';
 import '../../decisions/widgets/decisions_alert.dart';
 import '../../../core/routes/app_routes.dart';
@@ -94,6 +95,9 @@ class ProductListView extends StatelessWidget {
                 filtering: controller.filtrePrixAPerte.value,
                 onToggle: controller.basculerFiltrePrixAPerte,
               )),
+
+          // Période d'essai : compteur X / 20 produits (invisible hors essai)
+          Obx(() => TrialLimitBanner(refreshKey: controller.products.length)),
 
           // Barre de recherche
           const ProductSearchBar(),

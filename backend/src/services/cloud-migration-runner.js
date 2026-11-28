@@ -46,6 +46,10 @@ const MIGRATIONS = [
     sql: require('./compta-schema-pg-lot6'),
   },
   {
+    name: 'add_product_image',
+    sql: 'ALTER TABLE produits ADD COLUMN IF NOT EXISTS image_url TEXT',
+  },
+  {
     name: 'add_commande_tva_recuperable',
     sql: 'ALTER TABLE commandes_approvisionnement ADD COLUMN IF NOT EXISTS tva_recuperable BOOLEAN NOT NULL DEFAULT false',
   },

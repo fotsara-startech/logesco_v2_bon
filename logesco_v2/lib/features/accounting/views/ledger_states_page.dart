@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/utils/snackbar_helper.dart';
 import '../controllers/ledger_controller.dart';
 import 'ledger_entry_form_page.dart';
+import 'ledger_labels.dart';
 
 // ───────────────────────────── Résumé (mode simple) ─────────────────────────────
 
@@ -157,7 +158,7 @@ class _LedgerStatesTabState extends State<LedgerStatesTab> {
       final d = DateTime.tryParse(v.toString());
       return d == null ? '' : DateFormat('dd/MM/yyyy').format(d.toUtc());
     }
-    return v.toString();
+    return traduireEtat(v.toString());
   }
 
   @override
@@ -230,8 +231,8 @@ class _LedgerStatesTabState extends State<LedgerStatesTab> {
     final colonnes = List<Map<String, dynamic>>.from((t['colonnes'] as List).map((x) => Map<String, dynamic>.from(x as Map)));
     final lignes = List<Map<String, dynamic>>.from((t['lignes'] as List).map((x) => Map<String, dynamic>.from(x as Map)));
     return ListView(padding: const EdgeInsets.all(12), children: [
-      Text(t['titre'].toString(), style: Theme.of(context).textTheme.titleMedium),
-      if (t['sousTitre'] != null) Text(t['sousTitre'].toString(), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+      Text(traduireEtat(t['titre'].toString()), style: Theme.of(context).textTheme.titleMedium),
+      if (t['sousTitre'] != null) Text(traduireEtat(t['sousTitre'].toString()), style: const TextStyle(color: Colors.grey, fontSize: 12)),
       const SizedBox(height: 8),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -240,7 +241,7 @@ class _LedgerStatesTabState extends State<LedgerStatesTab> {
           headingRowHeight: 38,
           dataRowMinHeight: 30,
           dataRowMaxHeight: 44,
-          columns: [for (final col in colonnes) DataColumn(label: Text(col['libelle'].toString()), numeric: col['type'] == 'montant')],
+          columns: [for (final col in colonnes) DataColumn(label: Text(traduireEtat(col['libelle'].toString())), numeric: col['type'] == 'montant')],
           rows: [
             for (final l in lignes)
               DataRow(cells: [

@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/services/auth_service.dart';
 import '../models/product.dart';
 import 'category_resolver_service.dart';
+import '../../subscription/services/trial_product_limit.dart';
 
 /// Service pour la gestion des produits via l'API
 class ApiProductService extends GetxService {
@@ -81,8 +82,21 @@ class ApiProductService extends GetxService {
     return null;
   }
 
+  /// Nombre de produits ACTIFS (sert à la limite de la période d'essai)
+  Future<int> countActiveProducts() async {
+    final response = await _apiClient.get<Map<String, dynamic>>('/products?page=1&limit=1&estActif=true');
+    if (response.isSuccess && response.data != null) {
+      final total = (response.data!['pagination'] as Map<String, dynamic>?)?['total'];
+      if (total is num) return total.toInt();
+    }
+    throw Exception('Comptage des produits impossible');
+  }
+
   /// Crée un nouveau produit
   Future<Product> createProduct(ProductForm productForm) async {
+    // Période d'essai : limité à TrialProductLimit.maxProduits produits
+    await TrialProductLimit.verifierAjout(countActiveProducts);
+
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/products',
       productForm.toJson(),
@@ -207,6 +221,9 @@ class ApiProductService extends GetxService {
 
   /// Importe des produits en lot
   Future<List<Product>> importProducts(List<ProductForm> products) async {
+    // Période d'essai : limité à TrialProductLimit.maxProduits produits (import compris)
+    await TrialProductLimit.verifierAjout(countActiveProducts, aAjouter: products.length);
+
     final productsData = products.map((p) => p.toJson()).toList();
 
     final response = await _apiClient.post<Map<String, dynamic>>(

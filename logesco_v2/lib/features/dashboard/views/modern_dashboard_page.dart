@@ -946,7 +946,7 @@ class _ModernDashboardPageState extends State<ModernDashboardPage> {
     try {
       final accountCtrl = Get.find<AccountController>();
       return Obx(() {
-        final count = accountCtrl.comptesClients.where((c) => c.soldeActuel != 0).length;
+        final count = accountCtrl.comptesClients.where((c) => c.soldeActuel < 0).length; // dette = solde négatif (une avance, solde positif, n'est pas une dette)
         if (count == 0) return const SizedBox.shrink();
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),

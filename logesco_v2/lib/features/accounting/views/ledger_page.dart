@@ -7,6 +7,7 @@ import 'ledger_opening_dialog.dart';
 import 'ledger_states_page.dart';
 import 'ledger_assets_page.dart';
 import 'ledger_extras_tabs.dart';
+import 'ledger_labels.dart';
 import 'ledger_rules_page.dart';
 
 String _jour(dynamic iso) {
@@ -86,6 +87,16 @@ class LedgerPage extends StatelessWidget {
                 ],
               ),
             Expanded(child: TabBarView(children: [for (final o in onglets) o.value])),
+            Container(
+              width: double.infinity,
+              color: Colors.grey.shade100,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(children: [
+                const Icon(Icons.info_outline, size: 14, color: Colors.grey),
+                const SizedBox(width: 6),
+                Expanded(child: Text('compta_disclaimer_footer'.tr, style: const TextStyle(fontSize: 11, color: Colors.grey))),
+              ]),
+            ),
           ]),
         ),
       );
@@ -604,7 +615,7 @@ class _FiscalYearsTab extends StatelessWidget {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text('${e['sourceType']} #${e['sourceId']}  ×${e['occurrences']}', style: const TextStyle(fontSize: 13)),
+              title: Text('${libelleSource('${e['sourceType']}')} #${e['sourceId']}  ×${e['occurrences']}', style: const TextStyle(fontSize: 13)),
               subtitle: Text('${e['message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
               trailing: c.peut('MANAGE') ? TextButton(onPressed: () => c.ignorerErreur(e['id'] as int), child: Text('compta_error_ignore'.tr)) : null,
             ),
@@ -708,8 +719,12 @@ class _FiscalYearsTab extends StatelessWidget {
                     final d = DateTime.tryParse(l['dateAction'].toString())?.toLocal();
                     return ListTile(
                       dense: true,
-                      title: Text(l['action'].toString()),
-                      subtitle: Text('${d == null ? '' : DateFormat('dd/MM/yyyy HH:mm').format(d)} · ${l['utilisateur'] ?? '-'}${l['details'] == null ? '' : ' · ${l['details']}'}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      title: Text(libelleAction(l['action'].toString())),
+                      subtitle: Text([
+                        if (d != null) DateFormat('dd/MM/yyyy HH:mm').format(d),
+                        '${l['utilisateur'] ?? '-'}',
+                        decrireDetails(l['details']),
+                      ].where((x) => x.isNotEmpty).join(' · '), maxLines: 3, overflow: TextOverflow.ellipsis),
                     );
                   },
                 ),

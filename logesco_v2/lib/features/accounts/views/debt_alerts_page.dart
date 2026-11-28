@@ -131,8 +131,8 @@ class _DebtAlertsPageState extends State<DebtAlertsPage> with SingleTickerProvid
       await _accountCtrl.loadComptesClients(refresh: true);
 
       // soldeActuel < 0 = dette (le backend utilise un solde négatif pour les dettes)
-      // On prend aussi soldeActuel > 0 au cas où certains backends inversent la convention
-      final comptes = _accountCtrl.comptesClients.where((c) => c.soldeActuel != 0).toList();
+      // Un solde positif est une avance du client : ce n'est pas une dette, il n'apparaît donc pas ici (même règle que le badge du menu)
+      final comptes = _accountCtrl.comptesClients.where((c) => c.soldeActuel < 0).toList();
 
       final enriched = <_EnrichedSale>[];
       for (final c in comptes) {

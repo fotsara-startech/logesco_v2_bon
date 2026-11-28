@@ -113,13 +113,18 @@ class _LedgerAssetsTabState extends State<LedgerAssetsTab> {
       builder: (ctx) => AlertDialog(
         title: Text('compta_asset_add'.tr),
         content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: libelle, decoration: InputDecoration(labelText: 'compta_label'.tr)),
-            TextField(controller: compte, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_account'.tr)),
-            TextField(controller: date, decoration: InputDecoration(labelText: 'compta_asset_date'.tr, hintText: 'AAAA-MM-JJ')),
-            TextField(controller: valeur, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_cost'.tr, suffixText: 'FCFA')),
-            TextField(controller: duree, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_months'.tr)),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 8),
+            TextField(controller: libelle, decoration: InputDecoration(labelText: 'compta_label'.tr, border: const OutlineInputBorder())),
+            const SizedBox(height: 16),
+            TextField(controller: compte, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_account'.tr, border: const OutlineInputBorder())),
+            const SizedBox(height: 16),
+            TextField(controller: date, decoration: InputDecoration(labelText: 'compta_asset_date'.tr, hintText: 'AAAA-MM-JJ', border: const OutlineInputBorder())),
+            const SizedBox(height: 16),
+            TextField(controller: valeur, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_cost'.tr, suffixText: 'FCFA', border: const OutlineInputBorder())),
+            const SizedBox(height: 16),
+            TextField(controller: duree, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_months'.tr, border: const OutlineInputBorder())),
+            const SizedBox(height: 12),
             Text('compta_asset_help'.tr, style: const TextStyle(fontSize: 11, color: Colors.grey)),
           ]),
         ),
@@ -150,9 +155,11 @@ class _LedgerAssetsTabState extends State<LedgerAssetsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('compta_asset_sell'.tr),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: date, decoration: InputDecoration(labelText: 'compta_asset_sale_date'.tr, hintText: 'AAAA-MM-JJ')),
-          TextField(controller: prix, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_sale_price'.tr, suffixText: 'FCFA')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 8),
+          TextField(controller: date, decoration: InputDecoration(labelText: 'compta_asset_sale_date'.tr, hintText: 'AAAA-MM-JJ', border: const OutlineInputBorder())),
+          const SizedBox(height: 16),
+          TextField(controller: prix, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'compta_asset_sale_price'.tr, suffixText: 'FCFA', border: const OutlineInputBorder())),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text('cancel'.tr)),
