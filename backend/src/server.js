@@ -73,6 +73,7 @@ const { createBoutiquesRouter } = require('./routes/boutiques');
 const { createSyncRouter } = require('./routes/sync');
 const { createDecisionsRouter } = require('./routes/decisions');
 
+const { assurerCategorieDepenseParDefaut } = require('./utils/default-categories');
 /**
  * Serveur principal LOGESCO API
  * Support hybride local (SQLite) et cloud (PostgreSQL)
@@ -92,6 +93,12 @@ class LogescoServer {
    */
   async _runAutoSeed(prisma) {
     try {
+      // Catégorie de dépense par défaut (une seule fois, si aucune catégorie n'existe) : avant le « fast path »
+      // ci-dessous, pour que les installations déjà initialisées sans aucune catégorie en reçoivent une aussi.
+      if (await assurerCategorieDepenseParDefaut(prisma)) {
+        console.log('✅ Catégorie de dépense par défaut créée (Dépenses générales)');
+      }
+
       // Vérifications parallèles pour éviter les allers-retours séquentiels
       const [userCount, boutiquePrincipale] = await Promise.all([
         prisma.utilisateur.count(),

@@ -6,6 +6,7 @@
 
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
+const { assurerCategorieDepenseParDefaut } = require('../src/utils/default-categories');
 
 const prisma = new PrismaClient();
 
@@ -13,7 +14,7 @@ async function main() {
   console.log('🌱 Initialisation de la base de données...\n');
 
   // 1. Créer le rôle admin
-  console.log('[1/4] Création rôle administrateur...');
+  console.log('[1/5] Création rôle administrateur...');
   const adminRole = await prisma.userRole.create({
     data: {
       nom: 'ADMIN',
@@ -40,7 +41,7 @@ async function main() {
   console.log(`✅ Rôle créé: ${adminRole.displayName}\n`);
 
   // 2. Créer l'utilisateur admin
-  console.log('[2/4] Création utilisateur admin...');
+  console.log('[2/5] Création utilisateur admin...');
   const hashedPassword = await bcrypt.hash('admin123', 10);
   
   const admin = await prisma.utilisateur.create({
@@ -55,7 +56,7 @@ async function main() {
   console.log(`✅ Admin créé: ${admin.nomUtilisateur}\n`);
 
   // 3. Créer la caisse principale
-  console.log('[3/4] Création caisse principale...');
+  console.log('[3/5] Création caisse principale...');
   const mainCashRegister = await prisma.cashRegister.create({
     data: {
       nom: 'Caisse Principale',
@@ -68,7 +69,7 @@ async function main() {
   console.log(`✅ Caisse créée: ${mainCashRegister.nom}\n`);
 
   // 4. Créer les paramètres de l'entreprise par défaut
-  console.log('[4/4] Création paramètres entreprise...');
+  console.log('[4/5] Création paramètres entreprise...');
   const companySettings = await prisma.parametresEntreprise.create({
     data: {
       nomEntreprise: 'Mon Entreprise',
@@ -81,6 +82,11 @@ async function main() {
   });
   console.log(`✅ Paramètres créés: ${companySettings.nomEntreprise}\n`);
 
+  // 5. Catégorie de dépense par défaut : permet de saisir une dépense dès la première utilisation
+  console.log('[5/5] Création catégorie de dépense par défaut...');
+  await assurerCategorieDepenseParDefaut(prisma);
+  console.log('✅ Catégorie créée: Dépenses générales\n');
+
   console.log('========================================');
   console.log('✅ Base de données initialisée avec succès!');
   console.log('========================================\n');
@@ -91,7 +97,8 @@ async function main() {
   console.log('   - 1 rôle administrateur');
   console.log('   - 1 utilisateur admin');
   console.log('   - 1 caisse principale');
-  console.log('   - 1 configuration entreprise\n');
+  console.log('   - 1 configuration entreprise');
+  console.log('   - 1 catégorie de dépense par défaut\n');
 }
 
 main()

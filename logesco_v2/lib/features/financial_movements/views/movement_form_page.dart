@@ -70,6 +70,17 @@ class _MovementFormPageState extends State<MovementFormPage> {
     super.dispose();
   }
 
+  /// Une seule catégorie disponible (typiquement la catégorie par défaut d'une première installation) :
+  /// elle est sélectionnée d'office pour une nouvelle dépense, l'utilisateur n'a rien à choisir.
+  void _preselectionnerCategorieUnique(FinancialMovementController controller) {
+    if (_isEditing || _selectedCategoryId != null || controller.categories.length != 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _selectedCategoryId == null) {
+        setState(() => _selectedCategoryId = controller.categories.first.id);
+      }
+    });
+  }
+
   void _initializeControllers() {
     // Vérifier si c'est une duplication
     final arguments = Get.arguments;
@@ -580,19 +591,22 @@ class _MovementFormPageState extends State<MovementFormPage> {
               isValid: _selectedCategoryId != null && _categoryError == null,
               errorText: _categoryError,
               child: GetBuilder<FinancialMovementController>(
-                builder: (controller) => CategorySelector(
-                  categories: controller.categories,
-                  selectedCategoryId: _selectedCategoryId,
-                  onCategorySelected: (categoryId) {
-                    _markUserInteraction();
-                    setState(() {
-                      _selectedCategoryId = categoryId;
-                    });
-                    _validateCategory();
-                  },
-                  isRequired: true,
-                  errorText: null, // Géré par ValidationWrapper
-                ),
+                builder: (controller) {
+                  _preselectionnerCategorieUnique(controller);
+                  return CategorySelector(
+                    categories: controller.categories,
+                    selectedCategoryId: _selectedCategoryId,
+                    onCategorySelected: (categoryId) {
+                      _markUserInteraction();
+                      setState(() {
+                        _selectedCategoryId = categoryId;
+                      });
+                      _validateCategory();
+                    },
+                    isRequired: true,
+                    errorText: null, // Géré par ValidationWrapper
+                  );
+                },
               ),
             ),
           ],
