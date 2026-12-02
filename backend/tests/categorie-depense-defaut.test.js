@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { assurerCategorieDepenseParDefaut, CATEGORIE_DEPENSE_DEFAUT } = require('../src/utils/default-categories');
+const { assurerCategoriesParDefaut, CATEGORIE_DEPENSE_DEFAUT, CATEGORIE_PAIEMENT_FOURNISSEUR } = require('../src/utils/default-categories');
 
 /** Faux client Prisma : une table movementCategory en mémoire */
 function fauxPrisma(lignes = []) {
@@ -9,6 +9,8 @@ function fauxPrisma(lignes = []) {
     table,
     movementCategory: {
       count: async () => table.length,
+      findUnique: async ({ where }) => table.find((c) => c.nom === where.nom) || null,
+      create: async ({ data }) => { const l = { id: table.length + 1, ...data }; table.push(l); return l; },
       upsert: async ({ where, create }) => {
         const existante = table.find((c) => c.nom === where.nom);
         if (existante) return existante;
@@ -20,32 +22,42 @@ function fauxPrisma(lignes = []) {
   };
 }
 
-test('première installation : la catégorie par défaut est créée', async () => {
+test('première installation : « Dépenses générales » ET « Paiement Fournisseur » sont créées', async () => {
   const prisma = fauxPrisma();
-  assert.strictEqual(await assurerCategorieDepenseParDefaut(prisma), true);
-  assert.strictEqual(prisma.table.length, 1);
-  const c = prisma.table[0];
-  assert.strictEqual(c.nom, 'depenses_generales');
-  assert.strictEqual(c.displayName, 'Dépenses générales');
-  assert.strictEqual(c.isDefault, true);
-  assert.strictEqual(c.isActive, true);
+  assert.deepStrictEqual(await assurerCategoriesParDefaut(prisma), { depenseGenerale: true, paiementFournisseur: true });
+  assert.deepStrictEqual(prisma.table.map((c) => c.nom).sort(), ['depenses_generales', 'paiement_fournisseur']);
+  const d = prisma.table.find((c) => c.nom === 'depenses_generales');
+  assert.strictEqual(d.displayName, 'Dépenses générales');
+  assert.ok(d.isDefault && d.isActive);
+  const f = prisma.table.find((c) => c.nom === 'paiement_fournisseur');
+  assert.strictEqual(f.displayName, 'Paiement Fournisseur');
+  assert.ok(f.isDefault && f.isActive);
 });
 
 test('un second démarrage ne crée rien de plus', async () => {
   const prisma = fauxPrisma();
-  await assurerCategorieDepenseParDefaut(prisma);
-  assert.strictEqual(await assurerCategorieDepenseParDefaut(prisma), false);
-  assert.strictEqual(prisma.table.length, 1);
+  await assurerCategoriesParDefaut(prisma);
+  assert.deepStrictEqual(await assurerCategoriesParDefaut(prisma), { depenseGenerale: false, paiementFournisseur: false });
+  assert.strictEqual(prisma.table.length, 2);
 });
 
-test('une installation qui a déjà ses propres catégories n\'en reçoit pas', async () => {
+test('une installation qui a ses propres catégories ne reçoit pas « Dépenses générales » mais reçoit « Paiement Fournisseur »', async () => {
   const prisma = fauxPrisma([{ id: 7, nom: 'loyer', displayName: 'Loyer', isDefault: false }]);
-  assert.strictEqual(await assurerCategorieDepenseParDefaut(prisma), false);
+  assert.deepStrictEqual(await assurerCategoriesParDefaut(prisma), { depenseGenerale: false, paiementFournisseur: true });
+  assert.deepStrictEqual(prisma.table.map((c) => c.nom).sort(), ['loyer', 'paiement_fournisseur']);
+});
+
+test('une catégorie « Paiement Fournisseur » existante (créée par un règlement) n\'est pas dupliquée', async () => {
+  const prisma = fauxPrisma([{ id: 3, nom: 'paiement_fournisseur', displayName: 'Paiement Fournisseur', isDefault: false }]);
+  assert.deepStrictEqual(await assurerCategoriesParDefaut(prisma), { depenseGenerale: false, paiementFournisseur: false });
   assert.strictEqual(prisma.table.length, 1);
 });
 
-test('la définition est une catégorie par défaut, active, avec un nom technique stable', () => {
-  assert.strictEqual(CATEGORIE_DEPENSE_DEFAUT.isDefault, true);
-  assert.strictEqual(CATEGORIE_DEPENSE_DEFAUT.isActive, true);
-  assert.match(CATEGORIE_DEPENSE_DEFAUT.nom, /^[a-z_]+$/);
+test('les définitions sont des catégories par défaut, actives, avec un nom technique stable', () => {
+  for (const c of [CATEGORIE_DEPENSE_DEFAUT, CATEGORIE_PAIEMENT_FOURNISSEUR]) {
+    assert.strictEqual(c.isDefault, true);
+    assert.strictEqual(c.isActive, true);
+    assert.match(c.nom, /^[a-z_]+$/);
+  }
+  assert.strictEqual(CATEGORIE_PAIEMENT_FOURNISSEUR.nom, 'paiement_fournisseur');
 });

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:logesco_v2/features/financial_movements/models/financial_movement_form.dart';
 import '../controllers/financial_movement_controller.dart';
 import '../models/financial_movement.dart';
+import '../models/movement_category.dart';
 import '../../cash_registers/controllers/cash_session_controller.dart';
 
 import '../widgets/amount_input.dart';
@@ -70,13 +71,13 @@ class _MovementFormPageState extends State<MovementFormPage> {
     super.dispose();
   }
 
-  /// Une seule catégorie disponible (typiquement la catégorie par défaut d'une première installation) :
+  /// Une seule catégorie proposée (typiquement « Dépenses générales » d'une première installation) :
   /// elle est sélectionnée d'office pour une nouvelle dépense, l'utilisateur n'a rien à choisir.
-  void _preselectionnerCategorieUnique(FinancialMovementController controller) {
-    if (_isEditing || _selectedCategoryId != null || controller.categories.length != 1) return;
+  void _preselectionnerCategorieUnique(List<MovementCategory> disponibles) {
+    if (_isEditing || _selectedCategoryId != null || disponibles.length != 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _selectedCategoryId == null) {
-        setState(() => _selectedCategoryId = controller.categories.first.id);
+        setState(() => _selectedCategoryId = disponibles.first.id);
       }
     });
   }
@@ -592,9 +593,12 @@ class _MovementFormPageState extends State<MovementFormPage> {
               errorText: _categoryError,
               child: GetBuilder<FinancialMovementController>(
                 builder: (controller) {
-                  _preselectionnerCategorieUnique(controller);
+                  // « Paiement Fournisseur » est une catégorie système (créée par le règlement d'un fournisseur) : elle
+                  // n'est pas proposée pour une dépense saisie à la main, sauf si ce mouvement l'utilise déjà.
+                  final disponibles = controller.categories.where((c) => c.name != kCategoriePaiementFournisseur || c.id == _selectedCategoryId).toList();
+                  _preselectionnerCategorieUnique(disponibles);
                   return CategorySelector(
-                    categories: controller.categories,
+                    categories: disponibles,
                     selectedCategoryId: _selectedCategoryId,
                     onCategorySelected: (categoryId) {
                       _markUserInteraction();

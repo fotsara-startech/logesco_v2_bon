@@ -6,7 +6,7 @@
 
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
-const { assurerCategorieDepenseParDefaut } = require('../src/utils/default-categories');
+const { assurerCategoriesParDefaut } = require('../src/utils/default-categories');
 
 const prisma = new PrismaClient();
 
@@ -82,10 +82,10 @@ async function main() {
   });
   console.log(`✅ Paramètres créés: ${companySettings.nomEntreprise}\n`);
 
-  // 5. Catégorie de dépense par défaut : permet de saisir une dépense dès la première utilisation
-  console.log('[5/5] Création catégorie de dépense par défaut...');
-  await assurerCategorieDepenseParDefaut(prisma);
-  console.log('✅ Catégorie créée: Dépenses générales\n');
+  // 5. Catégories par défaut : « Dépenses générales » (saisir une dépense dès la première utilisation) et « Paiement Fournisseur »
+  console.log('[5/5] Création des catégories par défaut...');
+  await assurerCategoriesParDefaut(prisma);
+  console.log('✅ Catégories créées: Dépenses générales, Paiement Fournisseur\n');
 
   console.log('========================================');
   console.log('✅ Base de données initialisée avec succès!');
@@ -98,7 +98,7 @@ async function main() {
   console.log('   - 1 utilisateur admin');
   console.log('   - 1 caisse principale');
   console.log('   - 1 configuration entreprise');
-  console.log('   - 1 catégorie de dépense par défaut\n');
+  console.log('   - 2 catégories par défaut (Dépenses générales, Paiement Fournisseur)\n');
 }
 
 main()
