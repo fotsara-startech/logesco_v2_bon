@@ -152,6 +152,9 @@ class AccountingService {
         final movements = list.map((item) => FinancialMovement.fromJson(item as Map<String, dynamic>)).toList();
 
         return movements.where((m) {
+          // Un règlement fournisseur n'est pas une charge : il solde un achat dont le coût est déjà compté dans le
+          // coût des marchandises vendues. Le garder ici réduirait le bénéfice deux fois.
+          if (m.estReglementFournisseur) return false;
           final d = DateTime(m.date.year, m.date.month, m.date.day);
           final start = DateTime(startDate.year, startDate.month, startDate.day);
           final end = DateTime(endDate.year, endDate.month, endDate.day);

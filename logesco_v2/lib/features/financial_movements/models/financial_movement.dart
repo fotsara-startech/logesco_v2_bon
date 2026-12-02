@@ -14,6 +14,9 @@ class FinancialMovement {
   final DateTime dateModification;
   final String? notes;
   final MovementCategory? categorie;
+
+  /// Règlement d'un fournisseur : sortie de trésorerie, mais pas une charge (voir [kCategoriePaiementFournisseur])
+  bool get estReglementFournisseur => categorie?.name == kCategoriePaiementFournisseur;
   final String? utilisateurNom;
 
   FinancialMovement({

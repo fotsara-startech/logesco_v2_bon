@@ -1,5 +1,12 @@
 import 'package:get/get.dart';
 /// Modèle pour les catégories de mouvements financiers
+/// Nom technique de la catégorie créée automatiquement par le règlement d'un fournisseur.
+///
+/// Un règlement fournisseur est une SORTIE DE TRÉSORERIE (il reste un mouvement financier, visible en caisse) mais ce
+/// n'est pas une charge : il solde un achat de marchandises dont le coût entre déjà dans le résultat par le coût des
+/// marchandises vendues (CUMP × quantités vendues). Le compter aussi comme dépense réduirait le bénéfice DEUX fois.
+const String kCategoriePaiementFournisseur = 'paiement_fournisseur';
+
 class MovementCategory {
   final int id;
   final String name;

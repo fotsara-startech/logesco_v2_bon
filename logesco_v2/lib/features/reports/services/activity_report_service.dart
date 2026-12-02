@@ -9,6 +9,7 @@ import '../../../core/services/auth_service.dart';
 import '../models/activity_report.dart';
 import '../../sales/models/sale.dart';
 import '../../financial_movements/models/financial_movement.dart';
+import '../../financial_movements/models/movement_category.dart';
 import '../../accounts/services/account_api_service.dart';
 import '../../company_settings/models/company_profile.dart';
 import '../utils/safe_financial_parser.dart';
@@ -491,8 +492,11 @@ class ActivityReportService {
       // CORRECTION: Marge brute en pourcentage
       final grossMargin = salesData.totalRevenue > 0 ? (grossProfit / salesData.totalRevenue) * 100 : 0.0;
 
-      // Dépenses opérationnelles = dépenses des mouvements financiers
-      final operatingExpenses = financialMovements.totalExpenses;
+      // Dépenses opérationnelles = dépenses des mouvements financiers, SANS les règlements de fournisseurs : ils soldent
+      // des achats dont le coût est déjà dans le coût des marchandises vendues (sinon le bénéfice baisse deux fois).
+      // Ces règlements restent comptés dans les sorties de trésorerie du rapport.
+      final reglementsFournisseurs = financialMovements.movementsByCategory.where((c) => c.categoryName == kCategoriePaiementFournisseur).fold<double>(0.0, (sum, c) => sum + c.amount);
+      final operatingExpenses = financialMovements.totalExpenses - reglementsFournisseurs;
 
       // CORRECTION: Bénéfice net = Marge brute - Dépenses opérationnelles (méthode comptabilité)
       final netProfit = grossProfit - operatingExpenses;
