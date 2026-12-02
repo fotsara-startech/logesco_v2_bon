@@ -47,10 +47,11 @@ class RecentActivitiesWidget extends StatelessWidget {
                 ),
               ),
               if (!isLoading)
-                TextButton(
-                  onPressed: () {},
-                  child: Text('dashboard_see_all'.tr),
-                ),
+                if (activities.length > _visibleCount)
+                  TextButton(
+                    onPressed: () => _showAll(context),
+                    child: Text('dashboard_see_all'.tr),
+                  ),
             ],
           ),
           const SizedBox(height: 16),
@@ -144,9 +145,30 @@ class RecentActivitiesWidget extends StatelessWidget {
     );
   }
 
+  /// Nombre d'opérations montrées sur le tableau de bord ; les autres sont dans « Voir tout »
+  static const int _visibleCount = 8;
+
   Widget _buildActivitiesList() {
     return Column(
-      children: activities.take(5).map((activity) => _buildActivityItem(activity)).toList(),
+      children: activities.take(_visibleCount).map((activity) => _buildActivityItem(activity)).toList(),
+    );
+  }
+
+  /// Liste complète des dernières opérations
+  void _showAll(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('dashboard_recent_activities'.tr),
+        content: SizedBox(
+          width: 520,
+          child: ListView(
+            shrinkWrap: true,
+            children: activities.map((a) => _buildActivityItem(a)).toList(),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('close'.tr))],
+      ),
     );
   }
 
@@ -217,6 +239,8 @@ class RecentActivitiesWidget extends StatelessWidget {
       'activity_new_product': 'dashboard_activity_new_product',
       'activity_system': 'dashboard_activity_system',
     };
+    // Les titres envoyés par le serveur sont des clés de traduction (dashboard_activity_*)
+    if (title.startsWith('dashboard_activity_')) return title.tr;
     final key = keyMap[title];
     if (key != null) return key.tr;
     // Fallback: retourner le titre tel quel (déjà traduit ou inconnu)
@@ -254,6 +278,26 @@ class RecentActivitiesWidget extends StatelessWidget {
         return Icons.warning;
       case 'success':
         return Icons.check_circle;
+      case 'cancel':
+        return Icons.cancel_outlined;
+      case 'payment':
+        return Icons.payments_outlined;
+      case 'expense':
+        return Icons.trending_down;
+      case 'stock':
+        return Icons.swap_vert;
+      case 'transfer':
+        return Icons.compare_arrows;
+      case 'order':
+        return Icons.local_shipping_outlined;
+      case 'cash':
+        return Icons.point_of_sale;
+      case 'inventory':
+        return Icons.fact_check_outlined;
+      case 'document':
+        return Icons.description_outlined;
+      case 'supplier':
+        return Icons.store_mall_directory_outlined;
       case 'error':
         return Icons.error;
       default:

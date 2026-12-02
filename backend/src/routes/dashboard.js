@@ -1,6 +1,7 @@
 const express = require('express');
 const { PrismaClient } = require('../config/prisma-client.js');
 const { statistiquesVentes, ventesParJour } = require('../services/dashboard-ventes');
+const { recupererActivitesRecentes } = require('../services/recent-activities');
 
 const prisma = new PrismaClient();
 
@@ -110,70 +111,20 @@ function createDashboardRouter(dependencies) {
     }
   });
 
-  // GET /dashboard/recent-activities - Activités récentes
+  // GET /dashboard/recent-activities - Activités récentes (toutes les opérations importantes, voir services/recent-activities.js)
   router.get('/recent-activities', async (req, res) => {
     try {
-      console.log('📝 [DashboardRouter] Récupération des activités récentes...');
+      const boutiqueId = req.query.boutiqueId ? parseInt(req.query.boutiqueId) : null;
 
-      const activities = [];
-
-      // Récupérer les derniers utilisateurs créés
-      try {
-        const recentUsers = await prisma.utilisateur.findMany({
-          take: 3,
-          orderBy: { dateCreation: 'desc' },
-          include: { role: true }
-        });
-
-        recentUsers.forEach(user => {
-          activities.push({
-            id: `user_${user.id}`,
-            type: 'user',
-            title: 'activity_new_user',
-            description: `${user.nomUtilisateur} (${user.role?.displayName || ''})`,
-            timestamp: user.dateCreation.toISOString(),
-            icon: 'user',
-            color: 'blue'
-          });
-        });
-      } catch (e) {
-        console.log('⚠️ Erreur récupération utilisateurs récents');
+      // Rôle de l'utilisateur : les dépenses, les caisses et les utilisateurs ne sont montrés qu'à qui y a accès
+      let role = null;
+      if (req.user?.id) {
+        const utilisateur = await prisma.utilisateur.findUnique({ where: { id: req.user.id }, include: { role: true } });
+        role = utilisateur?.role || null;
       }
 
-      // Récupérer les derniers produits créés
-      try {
-        const recentProducts = await prisma.produit.findMany({
-          take: 3,
-          orderBy: { dateCreation: 'desc' }
-        });
-
-        recentProducts.forEach(product => {
-          activities.push({
-            id: `product_${product.id}`,
-            type: 'product',
-            title: 'activity_new_product',
-            description: `${product.nom} - ${product.prixUnitaire ?? 0} FCFA`,
-            timestamp: product.dateCreation.toISOString(),
-            icon: 'product',
-            color: 'green'
-          });
-        });
-      } catch (e) {
-        console.log('⚠️ Erreur récupération produits récents');
-      }
-
-      // Trier par date décroissante
-      activities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
-      // Limiter à 10 activités
-      const limitedActivities = activities.slice(0, 10);
-
-      console.log(`✅ [DashboardRouter] ${limitedActivities.length} activités récentes trouvées`);
-
-      res.json({
-        success: true,
-        data: limitedActivities
-      });
+      const activities = await recupererActivitesRecentes(prisma, { boutiqueId, limit: req.query.limit, role });
+      res.json({ success: true, data: activities });
     } catch (error) {
       console.error('❌ [DashboardRouter] Erreur activités récentes:', error);
       res.status(500).json({

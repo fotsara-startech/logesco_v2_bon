@@ -78,7 +78,8 @@ class DashboardStatsService extends GetxService {
   /// Récupérer les activités récentes
   Future<List<Map<String, dynamic>>> getRecentActivities() async {
     try {
-      final response = await _apiClient.get<Map<String, dynamic>>('/dashboard/recent-activities', queryParameters: _boutiqueParams());
+      // 50 dernières opérations, toutes sources confondues (le tableau de bord en montre quelques-unes, « Voir tout » le reste)
+      final response = await _apiClient.get<Map<String, dynamic>>('/dashboard/recent-activities', queryParameters: {..._boutiqueParams() ?? {}, 'limit': '50'});
 
       if (response.isSuccess && response.data != null) {
         final List<dynamic> rawList = response.data!['data'] ?? [];
