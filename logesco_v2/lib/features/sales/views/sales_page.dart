@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -377,7 +378,7 @@ class _SalesPageState extends State<SalesPage> with AutomaticKeepAliveClientMixi
                 ...sale.details.map((detail) {
                   final ligne = 'sales_product_line'.trParams({
                     'product': detail.produit?.nom ?? 'sales_product_fallback'.trParams({'id': '${detail.produitId}'}),
-                    'quantity': detail.quantite.toString(),
+                    'quantity': formatQty(detail.quantite),
                     'amount': detail.montantLigne.toStringAsFixed(0),
                   });
                   final peutAnnuler = !sale.isCancelled && !detail.annule && sale.sessionOuverte;

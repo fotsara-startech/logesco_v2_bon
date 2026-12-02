@@ -119,7 +119,7 @@ class BoutiqueService {
     required int sourceBoutiqueId,
     required int destBoutiqueId,
     required int produitId,
-    required int quantite,
+    required double quantite,
     String? notes,
   }) async {
     final response = await _api.post<dynamic>('/boutiques/transferts', {

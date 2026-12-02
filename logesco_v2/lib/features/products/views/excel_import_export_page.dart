@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/excel_controller.dart';
 import '../../../core/utils/currency_formatter.dart';
@@ -314,7 +315,7 @@ class ExcelImportExportPage extends StatelessWidget {
                             if (product.categorie != null && product.categorie!.isNotEmpty) Text('${'excel_category_label'.tr}: ${product.categorie}'),
                             if (initialStock != null)
                               Text(
-                                '${'excel_initial_stock_label'.tr}: ${initialStock.quantite}',
+                                '${'excel_initial_stock_label'.tr}: ${formatQty(initialStock.quantite)}',
                                 style: TextStyle(color: Colors.green[700], fontWeight: FontWeight.w500),
                               ),
                           ],

@@ -1,4 +1,5 @@
-﻿import 'dart:typed_data';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'dart:typed_data';
 
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -421,7 +422,7 @@ class PdfExportService {
               ...salesData.topProducts.take(5).map((product) => pw.TableRow(
                     children: [
                       _buildTableCell(product.productName),
-                      _buildTableCell(product.quantitySold.toString()),
+                      _buildTableCell(formatQty(product.quantitySold)),
                       _buildTableCell(product.revenueFormatted),
                     ],
                   )),

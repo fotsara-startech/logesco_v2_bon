@@ -1,4 +1,5 @@
-﻿import 'dart:typed_data';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -317,9 +318,9 @@ class ProcurementPdfExportService {
         ...commande.details.map((detail) => pw.TableRow(
               children: [
                 _buildTableCell(detail.produit?.nom ?? 'pdf_unknown_product'.tr),
-                _buildTableCell(detail.quantiteCommandee.toString()),
-                _buildTableCell(detail.quantiteRecue.toString()),
-                _buildTableCell(detail.quantiteRestante.toString()),
+                _buildTableCell(formatQty(detail.quantiteCommandee)),
+                _buildTableCell(formatQty(detail.quantiteRecue)),
+                _buildTableCell(formatQty(detail.quantiteRestante)),
                 _buildTableCell(_currencyFormat.format(detail.coutUnitaire)),
                 _buildTableCell(_currencyFormat.format(detail.coutTotal)),
               ],
@@ -372,7 +373,7 @@ class ProcurementPdfExportService {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text('${'pdf_total_quantity'.tr}:'),
-                  pw.Text('${commande.details.fold<int>(0, (sum, detail) => sum + detail.quantiteCommandee)}'),
+                  pw.Text('${formatQty(commande.details.fold<double>(0, (sum, detail) => sum + detail.quantiteCommandee))}'),
                 ],
               ),
               pw.Divider(),

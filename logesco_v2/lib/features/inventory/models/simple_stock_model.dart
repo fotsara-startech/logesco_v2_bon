@@ -1,9 +1,10 @@
-﻿// Modèle Stock simplifié pour le débogage
+﻿import '../../../core/utils/quantity_utils.dart';
+// Modèle Stock simplifié pour le débogage
 class SimpleStock {
   final int id;
   final int produitId;
-  final int quantiteDisponible;
-  final int quantiteReservee;
+  final double quantiteDisponible;
+  final double quantiteReservee;
   final DateTime derniereMaj;
 
   SimpleStock({
@@ -34,17 +35,17 @@ class SimpleStock {
       print(' Erreur produitId: $e');
     }
 
-    int quantiteDisponible = 0;
+    double quantiteDisponible = 0;
     try {
-      quantiteDisponible = _extractInt(json, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']);
+      quantiteDisponible = _extractQty(json, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']);
       print('" quantiteDisponible: $quantiteDisponible');
     } catch (e) {
       print(' Erreur quantiteDisponible: $e');
     }
 
-    int quantiteReservee = 0;
+    double quantiteReservee = 0;
     try {
-      quantiteReservee = _extractInt(json, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']);
+      quantiteReservee = _extractQty(json, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']);
       print('" quantiteReservee: $quantiteReservee');
     } catch (e) {
       print(' Erreur quantiteReservee: $e');
@@ -65,6 +66,16 @@ class SimpleStock {
       quantiteReservee: quantiteReservee,
       derniereMaj: derniereMaj,
     );
+  }
+
+  static double _extractQty(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      if (json.containsKey(key) && json[key] != null) {
+        final v = QuantityUtils.fromJsonOrNull(json[key]);
+        if (v != null) return v;
+      }
+    }
+    return 0;
   }
 
   static int _extractInt(Map<String, dynamic> json, List<String> keys) {

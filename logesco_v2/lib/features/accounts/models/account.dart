@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:get/get.dart';
 /// Modèles de données pour la gestion des comptes clients et fournisseurs
 
@@ -541,7 +542,7 @@ class UnpaidSaleProduct {
   final int produitId;
   final String nom;
   final String? reference;
-  final int quantite;
+  final double quantite;
   final double prixUnitaire;
   final double prixTotal;
 
@@ -559,7 +560,7 @@ class UnpaidSaleProduct {
       produitId: json['produitId'] as int,
       nom: json['nom'] as String,
       reference: json['reference'] as String?,
-      quantite: json['quantite'] as int,
+      quantite: QuantityUtils.fromJson(json['quantite']),
       prixUnitaire: (json['prixUnitaire'] as num).toDouble(),
       prixTotal: (json['prixTotal'] as num).toDouble(),
     );

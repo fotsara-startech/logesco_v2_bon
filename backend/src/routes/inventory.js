@@ -3,6 +3,7 @@
  * Endpoints pour la gestion du stock, mouvements et alertes
  */
 
+const { arrondirQte, stockSuffisant } = require('../utils/quantite');
 const express = require('express');
 const { like } = require('../utils/search');
 const { appliquerFiltreDate, clauseDate } = require('../utils/filtre-date');
@@ -550,7 +551,7 @@ function createInventoryRouter(models) {
         }
 
         // Vérifier que l'ajustement ne rend pas le stock négatif
-        const nouvelleQuantite = stockActuel.quantiteDisponible + changementQuantite;
+        const nouvelleQuantite = arrondirQte(stockActuel.quantiteDisponible + changementQuantite);
         if (nouvelleQuantite < 0) {
           return res.status(400).json(
             BaseResponseDTO.error(
@@ -821,7 +822,7 @@ function createInventoryRouter(models) {
           }
 
           // 2. Calculer le stock APRÈS le mouvement
-          const stockFinal = stockInitial + changementQuantite;
+          const stockFinal = arrondirQte(stockInitial + changementQuantite);
 
           // 3. Créer le mouvement avec les snapshots
           const mouvement = await tx.mouvementStock.create({
@@ -856,7 +857,7 @@ function createInventoryRouter(models) {
                   throw new Error('Impossible de créer un stock avec une quantité négative');
                 }
               } else {
-                const nouvelleQuantite = stockBoutique.quantiteDisponible + changementQuantite;
+                const nouvelleQuantite = arrondirQte(stockBoutique.quantiteDisponible + changementQuantite);
                 if (nouvelleQuantite < 0) {
                   throw new Error(`Stock insuffisant. Disponible: ${stockBoutique.quantiteDisponible}, demandé: ${changementQuantite}`);
                 }
@@ -876,7 +877,7 @@ function createInventoryRouter(models) {
                   throw new Error('Impossible de créer un stock avec une quantité négative');
                 }
               } else {
-                const nouvelleQuantite = produit.stock.quantiteDisponible + changementQuantite;
+                const nouvelleQuantite = arrondirQte(produit.stock.quantiteDisponible + changementQuantite);
                 if (nouvelleQuantite < 0) {
                   throw new Error(`Stock insuffisant. Disponible: ${produit.stock.quantiteDisponible}, demandé: ${changementQuantite}`);
                 }
@@ -1178,7 +1179,7 @@ function createInventoryRouter(models) {
               }
 
               // Vérifier que l'ajustement ne rend pas le stock négatif
-              const nouvelleQuantite = produit.stock.quantiteDisponible + changementQuantite;
+              const nouvelleQuantite = arrondirQte(produit.stock.quantiteDisponible + changementQuantite);
               if (nouvelleQuantite < 0) {
                 erreurs.push({
                   produitId,

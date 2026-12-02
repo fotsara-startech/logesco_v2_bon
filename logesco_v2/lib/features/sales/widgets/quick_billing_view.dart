@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -710,7 +711,7 @@ class _QuickBillingViewState extends State<QuickBillingView> {
                 children: [
                   Expanded(flex: 4, child: Text('total'.tr, style: const TextStyle(fontWeight: FontWeight.bold))),
                   const Expanded(flex: 2, child: SizedBox.shrink()),
-                  Expanded(flex: 1, child: Text('${items.fold<int>(0, (s, i) => s + i.quantity)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+                  Expanded(flex: 1, child: Text(formatQty(items.fold<double>(0, (s, i) => s + i.quantity)), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
                   Expanded(flex: 2, child: Text(_salesController.cartTotal.toStringAsFixed(0), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
                   const SizedBox(width: 36),
                 ],
@@ -982,7 +983,7 @@ class _QuickBillingViewState extends State<QuickBillingView> {
 /// ne saute à chaque frappe pendant qu'`Obx` reconstruit la liste.
 class _EditableCartRow extends StatefulWidget {
   final CartItem item;
-  final void Function(int quantity) onQuantityChanged;
+  final void Function(double quantity) onQuantityChanged;
   final void Function(double price) onPriceChanged;
   final VoidCallback onRemove;
 
@@ -1000,7 +1001,7 @@ class _EditableCartRow extends StatefulWidget {
 
 class _EditableCartRowState extends State<_EditableCartRow> {
   late final SalesController _salesController = Get.find<SalesController>();
-  late final TextEditingController _qtyController = TextEditingController(text: widget.item.quantity.toString());
+  late final TextEditingController _qtyController = TextEditingController(text: formatQty(widget.item.quantity));
   late final TextEditingController _priceController = TextEditingController(text: widget.item.unitPrice.toStringAsFixed(0));
   bool _isTypingQty = false;
   bool _isTypingPrice = false;
@@ -1012,7 +1013,7 @@ class _EditableCartRowState extends State<_EditableCartRow> {
   /// Quantité maximale pour CET article : le stock disponible ne tient déjà
   /// plus compte de ce qui est dans le panier, donc on rajoute sa propre
   /// quantité actuelle pour connaître la vraie marge de manœuvre.
-  int get _maxQuantity => _salesController.getAvailableQuantity(widget.item.productId) + widget.item.quantity;
+  double get _maxQuantity => QuantityUtils.round(_salesController.getAvailableQuantity(widget.item.productId) + widget.item.quantity);
 
   /// Fait remonter au contrôleur si cette ligne a une erreur (prix ou
   /// quantité) — utilisé pour désactiver le bouton principal tant qu'une
@@ -1037,7 +1038,7 @@ class _EditableCartRowState extends State<_EditableCartRow> {
 
   void _syncControllers() {
     if (!_isTypingQty) {
-      final text = widget.item.quantity.toString();
+      final text = formatQty(widget.item.quantity);
       if (_qtyController.text != text) _qtyController.text = text;
     }
     if (!_isTypingPrice) {
@@ -1094,18 +1095,19 @@ class _EditableCartRowState extends State<_EditableCartRow> {
             child: TextField(
               controller: _qtyController,
               textAlign: TextAlign.center,
-              keyboardType: TextInputType.number,
+              keyboardType: QuantityUtils.keyboardType(),
+              inputFormatters: QuantityUtils.inputFormatters(),
               style: const TextStyle(fontSize: 13),
               decoration: _cellDecoration(errorText: _qtyError),
               onTap: () => _isTypingQty = true,
               onChanged: (value) {
                 _isTypingQty = true;
-                final qty = int.tryParse(value);
+                final qty = QuantityUtils.parse(value);
                 setState(() {
                   if (qty == null || qty <= 0) {
                     _qtyError = 'sales_invalid_quantity'.tr;
                   } else if (qty > _maxQuantity) {
-                    _qtyError = 'sales_stock_insufficient_detail'.trParams({'requested': qty.toString(), 'available': _maxQuantity.toString()});
+                    _qtyError = 'sales_stock_insufficient_detail'.trParams({'requested': formatQty(qty), 'available': formatQty(_maxQuantity)});
                   } else {
                     _qtyError = null;
                   }

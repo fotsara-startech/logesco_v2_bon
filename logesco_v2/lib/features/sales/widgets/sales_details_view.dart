@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/sale.dart';
@@ -38,7 +39,7 @@ class SalesDetailsView extends StatelessWidget {
 
   Widget _buildMobileList(BuildContext context, List<_DetailRow> detailRows) {
     if (detailRows.isEmpty) return Center(child: Text('sales_no_sales'.tr));
-    final totalQuantity = detailRows.fold<int>(0, (s, r) => s + r.detail.quantite);
+    final totalQuantity = detailRows.fold<double>(0, (s, r) => s + r.detail.quantite);
     final totalAmount = detailRows.fold<double>(0, (s, r) => s + r.detail.montantLigne);
 
     return Column(
@@ -78,7 +79,7 @@ class SalesDetailsView extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(4)),
-                            child: Text('${detail.quantite} x ${detail.prixUnitaire.toStringAsFixed(0)} F', style: TextStyle(fontSize: 12, color: Colors.blue[700], fontWeight: FontWeight.w600)),
+                            child: Text('${formatQty(detail.quantite)} x ${detail.prixUnitaire.toStringAsFixed(0)} F', style: TextStyle(fontSize: 12, color: Colors.blue[700], fontWeight: FontWeight.w600)),
                           ),
                           if (detail.remiseAppliquee > 0) Text('-${detail.remiseAppliquee.toStringAsFixed(0)} F', style: TextStyle(fontSize: 12, color: Colors.green[700])),
                           Text('${detail.montantLigne.toStringAsFixed(0)} F', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
@@ -100,7 +101,7 @@ class SalesDetailsView extends StatelessWidget {
               Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(color: Colors.blue[100], borderRadius: BorderRadius.circular(4)),
-                  child: Text('$totalQuantity', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue[900]))),
+                  child: Text(formatQty(totalQuantity), style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue[900]))),
               const SizedBox(width: 12),
               Text('${totalAmount.toStringAsFixed(0)} F', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
             ]),
@@ -281,7 +282,7 @@ class SalesDetailsView extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
-              '${detail.quantite}',
+              formatQty(detail.quantite),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -348,7 +349,7 @@ class SalesDetailsView extends StatelessWidget {
   }
 
   Widget _buildSummary(List<_DetailRow> rows) {
-    final totalQuantity = rows.fold<int>(0, (sum, row) => sum + row.detail.quantite);
+    final totalQuantity = rows.fold<double>(0, (sum, row) => sum + row.detail.quantite);
     final totalDiscount = rows.fold<double>(0, (sum, row) => sum + row.detail.economieClient);
     final totalAmount = rows.fold<double>(0, (sum, row) => sum + row.detail.montantLigne);
 
@@ -395,7 +396,7 @@ class SalesDetailsView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    '$totalQuantity',
+                    formatQty(totalQuantity),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,

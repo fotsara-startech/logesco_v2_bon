@@ -174,7 +174,7 @@ class Receipt {
         productId: detail.produitId.toString(),
         productName: detail.produitNom ?? 'printing_produit'.trParams({'produitId': '${detail.produitId}'}),
         productReference: detail.produitReference ?? '',
-        quantity: detail.quantite as int,
+        quantity: detail.quantite,
         unitPrice: detail.prixUnitaire as double,
         totalPrice: detail.montantLigne as double,
         displayPrice: detail.prixAffiche as double,
@@ -423,7 +423,7 @@ class ReceiptItem {
   final String productId;
   final String productName;
   final String productReference;
-  final int quantity;
+  final double quantity;
   final double unitPrice;
   final double totalPrice;
   final double displayPrice; // Prix affiché (avant remise)

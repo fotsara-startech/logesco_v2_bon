@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -140,12 +141,13 @@ class _AddMovementDialogContentState extends State<_AddMovementDialogContent> {
                   border: OutlineInputBorder(),
                   hintText: 'Ex: 10, 25, 100...',
                 ),
-                keyboardType: TextInputType.number,
+                keyboardType: QuantityUtils.keyboardType(),
+                inputFormatters: QuantityUtils.inputFormatters(),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'stock_movement_quantity_required'.tr;
                   }
-                  final quantity = int.tryParse(value);
+                  final quantity = QuantityUtils.parse(value);
                   if (quantity == null || quantity <= 0) {
                     return 'stock_add_movement_quantity_positive'.tr;
                   }
@@ -198,7 +200,7 @@ class _AddMovementDialogContentState extends State<_AddMovementDialogContent> {
     if (!_formKey.currentState!.validate()) return;
 
     final controller = Get.find<InventoryGetxController>();
-    final quantity = int.parse(_quantityController.text);
+    final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
 
     final success = await controller.createStockMovement(
       productId: selectedProduct!.id,

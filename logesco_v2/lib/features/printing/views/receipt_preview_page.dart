@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -478,7 +479,7 @@ class ReceiptPreviewPage extends StatelessWidget {
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(left: 8),
                   child: pw.Text(
-                    '${item.quantity} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}',
+                    '${formatQty(item.quantity)} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}',
                     style: pw.TextStyle(fontSize: fontSize - 0.5),
                   ),
                 ),
@@ -744,7 +745,7 @@ class ReceiptPreviewPage extends StatelessWidget {
                 if (item.productReference.isNotEmpty) pw.Text('${_t('reference', receipt)}: ${item.productReference}', style: pw.TextStyle(fontSize: fontSize - 2, color: PdfColors.grey700)),
               ]),
             ),
-            pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('${item.quantity}', style: pw.TextStyle(fontSize: fontSize), textAlign: pw.TextAlign.center)),
+            pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text(formatQty(item.quantity), style: pw.TextStyle(fontSize: fontSize), textAlign: pw.TextAlign.center)),
             pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text(item.formattedUnitPrice, style: pw.TextStyle(fontSize: fontSize), textAlign: pw.TextAlign.right)),
             pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text(item.formattedTotalPrice, style: pw.TextStyle(fontSize: fontSize), textAlign: pw.TextAlign.right)),
           ],
@@ -969,7 +970,7 @@ class ReceiptPreviewPage extends StatelessWidget {
       return row(
         item.productReference,
         item.productName,
-        item.quantity.toString(),
+        formatQty(item.quantity),
         puGross.toStringAsFixed(0),
         item.hasDiscount ? item.discountAmount.toStringAsFixed(0) : '',
         item.unitPrice.toStringAsFixed(0),

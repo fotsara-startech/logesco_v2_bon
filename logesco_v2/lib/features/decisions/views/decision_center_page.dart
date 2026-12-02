@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/utils/snackbar_helper.dart';
@@ -90,7 +91,7 @@ class _DecisionCenterPageState extends State<DecisionCenterPage> {
         SnackbarHelper.warning('decisions_saisissez_quantite_entiere_0_plus'.tr);
         return;
       }
-      resume = 'Stock ${c.stockAffiche} → $cible (${cible - c.stockAffiche >= 0 ? '+' : ''}${cible - c.stockAffiche})';
+      resume = 'Stock ${formatQty(c.stockAffiche)} → $cible (${cible - c.stockAffiche >= 0 ? '+' : ''}${cible - c.stockAffiche})';
       physique = c.produitEstService;
     } else {
       final o = c.options.firstWhere((x) => x.id == optionId);
@@ -295,7 +296,7 @@ class _DecisionCenterPageState extends State<DecisionCenterPage> {
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           title: Text(c.produitNom, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
           subtitle: Text(
-            '${c.boutiqueNom != null ? '${c.boutiqueNom} · ' : ''}${'decisions_stock_displayed'.trParams({'stock': '${c.stockAffiche}'})}'
+            '${c.boutiqueNom != null ? '${c.boutiqueNom} · ' : ''}${'decisions_stock_displayed'.trParams({'stock': formatQty(c.stockAffiche)})}'
             '${c.produitEstService ? ' · ${'decisions_marked_service'.tr}' : ''}',
             style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
           ),
@@ -319,11 +320,11 @@ class _DecisionCenterPageState extends State<DecisionCenterPage> {
                     ],
                   ),
                 )),
-            if (c.ventes.isNotEmpty) _faits('decisions_ventes_sans_mouvement_stock'.tr, c.ventes.map((v) => 'decisions_sale_units_line'.trParams({'sale': '${v.numeroVente}${v.date != null ? ' (${_date(v.date!)})' : ''}', 'qty': '${v.quantite}'})).toList()),
+            if (c.ventes.isNotEmpty) _faits('decisions_ventes_sans_mouvement_stock'.tr, c.ventes.map((v) => 'decisions_sale_units_line'.trParams({'sale': '${v.numeroVente}${v.date != null ? ' (${_date(v.date!)})' : ''}', 'qty': formatQty(v.quantite)})).toList()),
             if (c.doublons.isNotEmpty)
               _faits(
                 'decisions_receptions_suspectes'.tr,
-                c.doublons.map((d) => 'decisions_received_twice_line'.trParams({'qty': '${d.quantite}', 'date': d.date != null ? _date(d.date!) : '?', 'original': d.dateOriginal != null ? _date(d.dateOriginal!) : '?'})).toList(),
+                c.doublons.map((d) => 'decisions_received_twice_line'.trParams({'qty': formatQty(d.quantite), 'date': d.date != null ? _date(d.date!) : '?', 'original': d.dateOriginal != null ? _date(d.dateOriginal!) : '?'})).toList(),
               ),
             if (c.dernierMouvementStock != null) _faits('decisions_history'.tr, ['decisions_last_movement_stock'.trParams({'stock': '${c.dernierMouvementStock}'})]),
             const Divider(),

@@ -98,7 +98,7 @@ class ExpirationDateController extends GetxController {
   Future<bool> createExpirationDate({
     required int produitId,
     required DateTime datePeremption,
-    required int quantite,
+    required double quantite,
     String? numeroLot,
     String? notes,
     int? boutiqueId,
@@ -131,7 +131,7 @@ class ExpirationDateController extends GetxController {
   Future<bool> updateExpirationDate(
     int id, {
     DateTime? datePeremption,
-    int? quantite,
+    double? quantite,
     String? numeroLot,
     String? notes,
   }) async {

@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import '../../customers/models/customer.dart';
 import '../../sales/models/sale.dart';
 
@@ -131,7 +132,7 @@ class ProformaItem {
   final int produitId;
   final String? produitNom;
   final String? produitReference;
-  final int quantite;
+  final double quantite;
   final double prixUnitaire;
   final double prixAffiche;
   final double remiseAppliquee;
@@ -154,7 +155,7 @@ class ProformaItem {
 
   factory ProformaItem.fromJson(Map<String, dynamic> json) {
     final prixUnit = ProformaInvoice._parseDouble(json['prixUnitaire']);
-    final qte = json['quantite'] is int ? json['quantite'] as int : int.tryParse(json['quantite'].toString()) ?? 0;
+    final qte = QuantityUtils.fromJson(json['quantite']);
     return ProformaItem(
       id: ProformaInvoice._parseInt(json['id']),
       proformaId: ProformaInvoice._parseInt(json['proformaId'] ?? json['venteProformaId'] ?? 0),
@@ -226,7 +227,7 @@ class CreateProformaRequest {
 /// Détail d'une ligne dans la requête de création
 class CreateProformaDetailRequest {
   final int produitId;
-  final int quantite;
+  final double quantite;
   final double prixUnitaire;
   final double prixAffiche;
   final double remiseAppliquee;

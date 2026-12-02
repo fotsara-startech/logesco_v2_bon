@@ -2,6 +2,7 @@
  * Dialog pour afficher les détails complets d'une commande d'approvisionnement
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/procurement_models.dart';
@@ -261,7 +262,7 @@ class CommandeDetailsDialog extends StatelessWidget {
             _buildProgressInfo(
               'procurement_global_reception'.tr,
               stats.pourcentageReception,
-              '${stats.totalQuantiteRecue}/${stats.totalQuantiteCommandee} ${'procurement_units'.tr}',
+              '${formatQty(stats.totalQuantiteRecue)}/${formatQty(stats.totalQuantiteCommandee)} ${'procurement_units'.tr}',
             ),
             const SizedBox(height: 12),
             _buildProgressInfo(
@@ -405,9 +406,9 @@ class CommandeDetailsDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${'procurement_ordered'.tr}: ${detail.quantiteCommandee}', style: const TextStyle(fontSize: 13)),
-                      Text('${'procurement_received'.tr}: ${detail.quantiteRecue}', style: const TextStyle(fontSize: 13)),
-                      Text('${'procurement_remaining'.tr}: ${detail.quantiteRestante}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.orange[700])),
+                      Text('${'procurement_ordered'.tr}: ${formatQty(detail.quantiteCommandee)}', style: const TextStyle(fontSize: 13)),
+                      Text('${'procurement_received'.tr}: ${formatQty(detail.quantiteRecue)}', style: const TextStyle(fontSize: 13)),
+                      Text('${'procurement_remaining'.tr}: ${formatQty(detail.quantiteRestante)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.orange[700])),
                     ],
                   ),
                 ),

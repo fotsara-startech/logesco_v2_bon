@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'dart:typed_data';
 import 'package:get/get.dart';
 import 'package:printing/printing.dart';
@@ -555,7 +556,7 @@ class PrintingController extends GetxController {
                                 ),
                                 pw.Padding(
                                   padding: pw.EdgeInsets.all(3),
-                                  child: pw.Text('${item.quantity}', style: pw.TextStyle(fontSize: 8)),
+                                  child: pw.Text(formatQty(item.quantity), style: pw.TextStyle(fontSize: 8)),
                                 ),
                                 pw.Padding(
                                   padding: pw.EdgeInsets.all(3),

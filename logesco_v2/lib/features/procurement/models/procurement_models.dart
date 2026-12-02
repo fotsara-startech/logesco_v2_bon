@@ -2,6 +2,7 @@
  * Modèles de données pour la gestion des approvisionnements
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'package:logesco_v2/features/inventory/models/stock_model.dart';
 import 'package:logesco_v2/features/suppliers/models/supplier.dart';
 import 'package:get/get.dart';
@@ -51,8 +52,8 @@ class DetailCommandeApprovisionnement {
   final int id;
   final int produitId;
   final Product? produit;
-  final int quantiteCommandee;
-  final int quantiteRecue;
+  final double quantiteCommandee;
+  final double quantiteRecue;
   final double coutUnitaire;
 
   DetailCommandeApprovisionnement({
@@ -65,7 +66,7 @@ class DetailCommandeApprovisionnement {
   });
 
   /// Quantité restante à recevoir
-  int get quantiteRestante => quantiteCommandee - quantiteRecue;
+  double get quantiteRestante => QuantityUtils.round(quantiteCommandee - quantiteRecue);
 
   /// Coût total pour ce détail
   double get coutTotal => quantiteCommandee * coutUnitaire;
@@ -78,8 +79,8 @@ class DetailCommandeApprovisionnement {
       id: json['id'] ?? 0,
       produitId: json['produitId'] ?? 0,
       produit: json['produit'] != null ? Product.fromJson(json['produit']) : null,
-      quantiteCommandee: json['quantiteCommandee'] ?? 0,
-      quantiteRecue: json['quantiteRecue'] ?? 0,
+      quantiteCommandee: QuantityUtils.fromJson(json['quantiteCommandee']),
+      quantiteRecue: QuantityUtils.fromJson(json['quantiteRecue']),
       coutUnitaire: (json['coutUnitaire'] ?? 0.0).toDouble(),
     );
   }
@@ -87,8 +88,8 @@ class DetailCommandeApprovisionnement {
 
 /// Statistiques d'une commande d'approvisionnement
 class StatistiquesCommande {
-  final int totalQuantiteCommandee;
-  final int totalQuantiteRecue;
+  final double totalQuantiteCommandee;
+  final double totalQuantiteRecue;
   final int pourcentageReception;
   final int nombreProduits;
   final int produitsCompletsRecus;
@@ -103,8 +104,8 @@ class StatistiquesCommande {
 
   factory StatistiquesCommande.fromJson(Map<String, dynamic> json) {
     return StatistiquesCommande(
-      totalQuantiteCommandee: json['totalQuantiteCommandee'] ?? 0,
-      totalQuantiteRecue: json['totalQuantiteRecue'] ?? 0,
+      totalQuantiteCommandee: QuantityUtils.fromJson(json['totalQuantiteCommandee']),
+      totalQuantiteRecue: QuantityUtils.fromJson(json['totalQuantiteRecue']),
       pourcentageReception: json['pourcentageReception'] ?? 0,
       nombreProduits: json['nombreProduits'] ?? 0,
       produitsCompletsRecus: json['produitsCompletsRecus'] ?? 0,

@@ -46,6 +46,17 @@ const MIGRATIONS = [
     sql: require('./compta-schema-pg-lot6'),
   },
   {
+    name: 'quantites_decimales',
+    sql: `ALTER TABLE IF EXISTS "stock_boutiques" ALTER COLUMN "quantite_disponible" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_reservee" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "stock" ALTER COLUMN "quantite_disponible" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_reservee" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "transferts_stock" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_commandes_approvisionnement" ALTER COLUMN "quantite_commandee" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_recue" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_ventes" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_ventes_proforma" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "mouvements_stock" ALTER COLUMN "changement_quantite" TYPE DOUBLE PRECISION, ALTER COLUMN "stock_initial" TYPE DOUBLE PRECISION, ALTER COLUMN "stock_final" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "dates_peremption" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION`,
+  },
+  {
     name: 'add_product_image',
     sql: 'ALTER TABLE produits ADD COLUMN IF NOT EXISTS image_url TEXT',
   },

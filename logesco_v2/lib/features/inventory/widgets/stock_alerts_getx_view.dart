@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/inventory_getx_controller.dart';
@@ -110,7 +111,7 @@ class StockAlertsGetxView extends GetView<InventoryGetxController> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (product?.reference != null) Text('inventory_ref'.trParams({'reference': '${product!.reference}'})),
-            Text('inventory_stock_actuel'.trParams({'quantiteDisponible': '${stock.quantiteDisponible}'})),
+            Text('inventory_stock_actuel'.trParams({'quantiteDisponible': formatQty(stock.quantiteDisponible)})),
             Text('Seuil minimum: $seuilMinimum'),
             Text(
               isOutOfStock ? 'RUPTURE DE STOCK' : 'stock_alerts_low'.tr,

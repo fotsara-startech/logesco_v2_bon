@@ -2,6 +2,7 @@
  * Widget pour afficher les alertes d'approvisionnement
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -226,7 +227,7 @@ class AlertesApprovisionnementWidget extends StatelessWidget {
               children: [
                 Text('${'procurement_stock'.tr}: '),
                 Text(
-                  stock != null ? '${stock['quantiteDisponible']}' : '0',
+                  stock != null ? formatQty(stock['quantiteDisponible'] as num?) : '0',
                   style: TextStyle(
                     color: couleurAlerte,
                     fontWeight: FontWeight.bold,

@@ -55,7 +55,7 @@ ReceiptItem _makeItem({
   String productId = '1',
   String productName = 'Produit Test',
   String productReference = 'REF-001',
-  int quantity = 2,
+  double quantity = 2,
   double unitPrice = 5000.0,
   double totalPrice = 10000.0,
   double displayPrice = 5000.0,
@@ -450,10 +450,10 @@ void main() {
     test('Property: totalDiscountAmount = discountAmount * quantity for each item', () {
       // PBT-style: plusieurs quantités et remises
       final testCases = [
-        (qty: 1, disc: 100.0, expected: 100.0),
-        (qty: 3, disc: 200.0, expected: 600.0),
-        (qty: 5, disc: 50.0, expected: 250.0),
-        (qty: 10, disc: 0.0, expected: 0.0),
+        (qty: 1.0, disc: 100.0, expected: 100.0),
+        (qty: 3.0, disc: 200.0, expected: 600.0),
+        (qty: 5.0, disc: 50.0, expected: 250.0),
+        (qty: 10.0, disc: 0.0, expected: 0.0),
       ];
       for (final tc in testCases) {
         final item = _makeItem(

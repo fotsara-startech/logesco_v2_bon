@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import '../models/receipt_model.dart';
 import '../models/print_format.dart' as print_models;
 import 'receipt_template_base.dart';
@@ -256,7 +257,7 @@ class ReceiptTemplateThermal extends ReceiptTemplateBase {
                       if (item.hasDiscount) ...[
                         // Prix original
                         Text(
-                          '${item.quantity} x ${item.displayPrice.toStringAsFixed(0)} FCFA = ${(item.displayPrice * item.quantity).toStringAsFixed(0)} FCFA',
+                          '${formatQty(item.quantity)} x ${item.displayPrice.toStringAsFixed(0)} FCFA = ${(item.displayPrice * item.quantity).toStringAsFixed(0)} FCFA',
                           style: smallStyle,
                         ),
                         // Remise appliquée
@@ -279,7 +280,7 @@ class ReceiptTemplateThermal extends ReceiptTemplateBase {
                       ] else ...[
                         // Pas de remise, affichage normal
                         Text(
-                          '${item.quantity} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}',
+                          '${formatQty(item.quantity)} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}',
                           style: smallStyle,
                         ),
                       ],

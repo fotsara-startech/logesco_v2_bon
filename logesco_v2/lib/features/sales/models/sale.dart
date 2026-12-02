@@ -189,7 +189,7 @@ class SaleDetail {
   final int produitId;
   final ProductSummary? produit;
   @JsonKey(defaultValue: 0)
-  final int quantite;
+  final double quantite;
   @JsonKey(defaultValue: 0.0)
   final double prixUnitaire;
   @JsonKey(defaultValue: 0.0)
@@ -291,7 +291,7 @@ class CreateSaleRequest {
 @JsonSerializable()
 class CreateSaleDetailRequest {
   final int produitId;
-  final int quantite;
+  final double quantite;
   final double prixUnitaire;
   final double prixAffiche;
   @JsonKey(defaultValue: 0.0)
@@ -338,7 +338,7 @@ class CartItem {
   final int productId;
   final String productName;
   final String productReference;
-  int quantity;
+  double quantity;
   double unitPrice;
   final double originalPrice; // Prix affiché original
   final double maxDiscountAllowed; // Remise maximale autorisée
@@ -357,7 +357,11 @@ class CartItem {
     this.discountJustification,
   });
 
-  double get totalPrice => quantity * unitPrice;
+  /// Montant de la ligne : une quantité décimale est arrondie au FCFA (comme le serveur)
+  double get totalPrice {
+    final brut = quantity * unitPrice;
+    return quantity == quantity.truncateToDouble() ? brut : brut.roundToDouble();
+  }
   double get totalSavings => quantity * discountApplied;
   double get finalUnitPrice => originalPrice - discountApplied;
   bool get hasDiscount => discountApplied > 0;
@@ -367,7 +371,7 @@ class CartItem {
     int? productId,
     String? productName,
     String? productReference,
-    int? quantity,
+    double? quantity,
     double? unitPrice,
     double? originalPrice,
     double? maxDiscountAllowed,

@@ -1,4 +1,5 @@
-﻿import 'package:get/get.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:get/get.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/receipt_model.dart';
@@ -587,7 +588,7 @@ abstract class ReceiptTemplateBase extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Text(entry.value.quantity.toString(), style: textStyle, textAlign: TextAlign.center),
+                  child: Text(formatQty(entry.value.quantity), style: textStyle, textAlign: TextAlign.center),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(8),

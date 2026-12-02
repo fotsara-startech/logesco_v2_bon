@@ -1,10 +1,23 @@
+import '../../../core/utils/quantity_utils.dart';
+
+/// Quantité (entière ou décimale) lue dans un JSON, sous l'une des clés données ; 0 si absente
+double _extractQty(Map<String, dynamic> json, List<String> keys) {
+  for (final key in keys) {
+    if (json.containsKey(key) && json[key] != null) {
+      final v = QuantityUtils.fromJsonOrNull(json[key]);
+      if (v != null) return v;
+    }
+  }
+  return 0;
+}
+
 // Modèles pour la gestion du stock avec désérialisation JSON sécurisée
 
 class Stock {
   final int id;
   final int produitId;
-  final int quantiteDisponible;
-  final int quantiteReservee;
+  final double quantiteDisponible;
+  final double quantiteReservee;
   final DateTime derniereMaj;
   final Product? produit;
   final bool? stockFaible;
@@ -21,14 +34,14 @@ class Stock {
     this.mouvementsRecents,
   });
 
-  int get quantiteTotale => quantiteDisponible + quantiteReservee;
+  double get quantiteTotale => quantiteDisponible + quantiteReservee;
 
   factory Stock.fromJson(Map<String, dynamic> json) {
     try {
       final id = _safeExtractInt(json, ['id']);
       final produitId = _safeExtractInt(json, ['produitId', 'productId', 'product_id']);
-      final quantiteDisponible = _safeExtractInt(json, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']);
-      final quantiteReservee = _safeExtractInt(json, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']);
+      final quantiteDisponible = _extractQty(json, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']);
+      final quantiteReservee = _extractQty(json, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']);
 
       // Gestion robuste de la date
       DateTime derniereMaj = DateTime.now();
@@ -140,8 +153,8 @@ class Stock {
 class StockBoutique {
   final int boutiqueId;
   final int produitId;
-  final int quantiteDisponible;
-  final int quantiteReservee;
+  final double quantiteDisponible;
+  final double quantiteReservee;
 
   StockBoutique({
     required this.boutiqueId,
@@ -154,8 +167,8 @@ class StockBoutique {
     return StockBoutique(
       boutiqueId: json['boutiqueId'] as int? ?? 0,
       produitId: json['produitId'] as int? ?? 0,
-      quantiteDisponible: json['quantiteDisponible'] as int? ?? 0,
-      quantiteReservee: json['quantiteReservee'] as int? ?? 0,
+      quantiteDisponible: QuantityUtils.fromJson(json['quantiteDisponible']),
+      quantiteReservee: QuantityUtils.fromJson(json['quantiteReservee']),
     );
   }
 
@@ -175,7 +188,7 @@ class Product {
   final String nom;
   final int seuilStockMinimum;
   final bool? estActif;
-  final int? stockActuel;
+  final double? stockActuel;
   final String? imageUrl;
   final List<StockBoutique>? stocksBoutiques;
 
@@ -197,7 +210,7 @@ class Product {
       nom: json['nom'] as String? ?? '',
       seuilStockMinimum: _safeExtractInt(json, ['seuilStockMinimum', 'seuil_stock_minimum', 'minStockLevel']),
       estActif: json['estActif'] as bool?,
-      stockActuel: _safeExtractInt(json, ['stockActuel', 'stock_actuel']),
+      stockActuel: _extractQty(json, ['stockActuel', 'stock_actuel']),
       imageUrl: json['imageUrl'] as String?,
       stocksBoutiques: json['stocksBoutiques'] != null ? (json['stocksBoutiques'] as List).map((s) => StockBoutique.fromJson(s as Map<String, dynamic>)).toList() : null,
     );
@@ -241,9 +254,9 @@ class StockMovement {
   final int produitId;
   final int? boutiqueId;
   final String typeMouvement;
-  final int changementQuantite;
-  final int stockInitial;
-  final int stockFinal;
+  final double changementQuantite;
+  final double stockInitial;
+  final double stockFinal;
   final DateTime dateMouvement;
   final String? notes;
   final Product? produit;
@@ -267,9 +280,9 @@ class StockMovement {
       produitId: _safeExtractInt(json, ['produitId', 'productId', 'product_id']),
       boutiqueId: json['boutiqueId'] != null ? _safeExtractInt(json, ['boutiqueId', 'boutique_id']) : null,
       typeMouvement: json['typeMouvement'] as String? ?? '',
-      changementQuantite: _safeExtractInt(json, ['changementQuantite', 'changement_quantite', 'quantityChange']),
-      stockInitial: _safeExtractInt(json, ['stockInitial', 'stock_initial']),
-      stockFinal: _safeExtractInt(json, ['stockFinal', 'stock_final']),
+      changementQuantite: _extractQty(json, ['changementQuantite', 'changement_quantite', 'quantityChange']),
+      stockInitial: _extractQty(json, ['stockInitial', 'stock_initial']),
+      stockFinal: _extractQty(json, ['stockFinal', 'stock_final']),
       dateMouvement: json['dateMouvement'] != null ? DateTime.parse(json['dateMouvement'] as String).toLocal() : DateTime.now(),
       notes: json['notes'] as String?,
       produit: json['produit'] != null ? Product.fromJson(json['produit'] as Map<String, dynamic>) : null,
@@ -370,7 +383,7 @@ class StockSummary {
 
 class StockAdjustment {
   final int produitId;
-  final int changementQuantite;
+  final double changementQuantite;
   final String? notes;
 
   StockAdjustment({
@@ -382,7 +395,7 @@ class StockAdjustment {
   factory StockAdjustment.fromJson(Map<String, dynamic> json) {
     return StockAdjustment(
       produitId: (json['produitId'] as num?)?.toInt() ?? 0,
-      changementQuantite: (json['changementQuantite'] as num?)?.toInt() ?? 0,
+      changementQuantite: (json['changementQuantite'] as num?)?.toDouble() ?? 0.0,
       notes: json['notes'] as String?,
     );
   }
@@ -454,8 +467,8 @@ class BulkAdjustmentResponse {
 
 class AdjustmentResult {
   final int produitId;
-  final int changementQuantite;
-  final int nouvelleQuantite;
+  final double changementQuantite;
+  final double nouvelleQuantite;
   final bool succes;
 
   AdjustmentResult({
@@ -468,8 +481,8 @@ class AdjustmentResult {
   factory AdjustmentResult.fromJson(Map<String, dynamic> json) {
     return AdjustmentResult(
       produitId: (json['produitId'] as num?)?.toInt() ?? 0,
-      changementQuantite: (json['changementQuantite'] as num?)?.toInt() ?? 0,
-      nouvelleQuantite: (json['nouvelleQuantite'] as num?)?.toInt() ?? 0,
+      changementQuantite: (json['changementQuantite'] as num?)?.toDouble() ?? 0.0,
+      nouvelleQuantite: (json['nouvelleQuantite'] as num?)?.toDouble() ?? 0.0,
       succes: json['succes'] as bool? ?? false,
     );
   }

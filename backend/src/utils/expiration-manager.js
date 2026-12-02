@@ -1,3 +1,4 @@
+const { arrondirQte } = require('./quantite');
 /**
  * Gestionnaire automatique des dates de péremption
  * Implémente le système FEFO (First Expired, First Out)
@@ -71,10 +72,10 @@ async function updateExpirationDatesAfterSale(prisma, produitId, quantiteVendue)
           quantiteDeduite: lot.quantite
         });
 
-        quantiteRestante -= lot.quantite;
+        quantiteRestante = arrondirQte(quantiteRestante - lot.quantite);
       } else {
         // Le lot est partiellement consommé
-        const nouvelleQuantite = lot.quantite - quantiteRestante;
+        const nouvelleQuantite = arrondirQte(lot.quantite - quantiteRestante);
         
         await prisma.datePeremption.update({
           where: { id: lot.id },

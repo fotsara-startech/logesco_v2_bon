@@ -1,4 +1,5 @@
-﻿import 'package:get/get.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:get/get.dart';
 import 'dart:typed_data';
 
 import '../models/receipt_model.dart';
@@ -297,7 +298,7 @@ class ReceiptGenerationService {
         // Ajouter la référence entre parenthèses sur la même ligne
         final ref = item.productReference.isNotEmpty ? ' (${item.productReference})' : '';
         buffer.writeln('${i + 1}. $productName$ref');
-        buffer.writeln('   ${item.quantity} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}');
+        buffer.writeln('   ${formatQty(item.quantity)} x ${item.formattedUnitPrice} = ${item.formattedTotalPrice}');
         buffer.writeln('');
       }
     }

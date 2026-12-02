@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
 import '../controllers/printing_controller.dart';
@@ -406,7 +407,7 @@ class ReceiptDetailPage extends StatelessWidget {
                           ],
                           const SizedBox(height: 4),
                           Text(
-                            '${item.quantity}  ${item.formattedUnitPrice}',
+                            '${formatQty(item.quantity)}  ${item.formattedUnitPrice}',
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[700],

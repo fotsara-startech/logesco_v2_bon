@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -210,7 +211,7 @@ class _ProformaDetailPageState extends State<ProformaDetailPage> {
                           ],
                         ),
                       ),
-                      Text('x${item.quantite}', style: TextStyle(color: Colors.grey[600])),
+                      Text('x${formatQty(item.quantite)}', style: TextStyle(color: Colors.grey[600])),
                       const SizedBox(width: 16),
                       Text('${fmt.format(item.montantLigne)} F', style: const TextStyle(fontWeight: FontWeight.w600)),
                     ],

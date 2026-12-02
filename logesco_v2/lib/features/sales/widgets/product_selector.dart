@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +10,7 @@ import '../controllers/sales_controller.dart';
 import '../../../core/widgets/product_image_preview.dart';
 
 class ProductSelector extends StatefulWidget {
-  final Future<void> Function(Product product, int quantity) onProductSelected;
+  final Future<void> Function(Product product, double quantity) onProductSelected;
   final FocusNode? searchFocusNode;
   // Bouton principal (Procéder au paiement / Enregistrer la commande) —
   // la touche Espace dans la recherche y envoie directement le focus.
@@ -470,7 +471,7 @@ class _ProductSelectorState extends State<ProductSelector> {
 class _ProductItem extends StatelessWidget {
   final int index;
   final Product product;
-  final Future<void> Function(Product product, int quantity) onSelected;
+  final Future<void> Function(Product product, double quantity) onSelected;
 
   const _ProductItem({
     super.key,
@@ -507,7 +508,7 @@ class _ProductItem extends StatelessWidget {
             builder: (salesController) {
               final availableQuantity = salesController.getAvailableQuantity(product.id);
               final stock = salesController.getProductStock(product.id);
-              final cartQuantity = salesController.cartItems.where((item) => item.productId == product.id).fold(0, (sum, item) => sum + item.quantity);
+              final cartQuantity = salesController.cartItems.where((item) => item.productId == product.id).fold(0.0, (sum, item) => sum + item.quantity);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -563,7 +564,7 @@ class _ProductItem extends StatelessWidget {
                               border: Border.all(color: Colors.orange, width: 1),
                             ),
                             child: Text(
-                              'Panier: $cartQuantity',
+                              '${'sales_cart'.tr}: ${formatQty(cartQuantity)}',
                               style: const TextStyle(
                                 color: Colors.orange,
                                 fontSize: 10,
@@ -582,7 +583,7 @@ class _ProductItem extends StatelessWidget {
                               border: Border.all(color: availableQuantity > 0 ? Colors.blue : Colors.red, width: 1),
                             ),
                             child: Text(
-                              'Disponible: $availableQuantity',
+                              '${'plain_available'.tr}: ${formatQty(availableQuantity)}',
                               style: TextStyle(
                                 color: availableQuantity > 0 ? Colors.blue : Colors.red,
                                 fontSize: 10,
@@ -601,7 +602,7 @@ class _ProductItem extends StatelessWidget {
                               border: Border.all(color: Colors.purple, width: 1),
                             ),
                             child: Text(
-                              'sales_reserve'.trParams({'quantiteReservee': '${stock.quantiteReservee}'}),
+                              'sales_reserve'.trParams({'quantiteReservee': formatQty(stock.quantiteReservee)}),
                               style: const TextStyle(
                                 color: Colors.purple,
                                 fontSize: 10,
@@ -653,7 +654,7 @@ class _ProductItem extends StatelessWidget {
 void showAddToCartQuantityDialog(
   BuildContext context,
   Product product,
-  Future<void> Function(Product product, int quantity) onSelected,
+  Future<void> Function(Product product, double quantity) onSelected,
 ) {
   // Pré-rempli à 1, texte déjà sélectionné : taper un chiffre l'écrase
   // directement, sans avoir à l'effacer d'abord.
@@ -662,12 +663,12 @@ void showAddToCartQuantityDialog(
   final availableQuantity = salesController.getAvailableQuantity(product.id);
 
   void confirm(BuildContext dialogContext) async {
-    final quantity = int.tryParse(quantityController.text);
+    final quantity = QuantityUtils.parse(quantityController.text);
     if (quantity != null && quantity > 0) {
       // Vérifier le stock pour les produits physiques
-      if (!product.estService && quantity > availableQuantity) {
+      if (!product.estService && quantity > availableQuantity + 1e-9) {
         SnackbarHelper.error(
-          'sales_stock_insufficient_detail'.trParams({'requested': quantity.toString(), 'available': availableQuantity.toString()}),
+          'sales_stock_insufficient_detail'.trParams({'requested': formatQty(quantity), 'available': formatQty(availableQuantity)}),
           title: 'sales_stock_insufficient'.tr,
         );
         return;
@@ -691,7 +692,7 @@ void showAddToCartQuantityDialog(
           if (!product.estService) ...[
             const SizedBox(height: 8),
             Text(
-              'sales_available_stock_count'.trParams({'count': '$availableQuantity'}),
+              'sales_available_stock_count'.trParams({'count': formatQty(availableQuantity)}),
               style: TextStyle(
                 color: availableQuantity > 0 ? Colors.green : Colors.red,
                 fontWeight: FontWeight.bold,
@@ -704,9 +705,10 @@ void showAddToCartQuantityDialog(
             decoration: InputDecoration(
               labelText: 'sales_quantity_label'.tr,
               border: const OutlineInputBorder(),
-              helperText: product.estService ? 'sales_service_quantity_free'.tr : 'sales_quantity_max'.trParams({'max': availableQuantity.toString()}),
+              helperText: product.estService ? 'sales_service_quantity_free'.tr : 'sales_quantity_max'.trParams({'max': formatQty(availableQuantity)}),
             ),
-            keyboardType: TextInputType.number,
+            keyboardType: QuantityUtils.keyboardType(),
+            inputFormatters: QuantityUtils.inputFormatters(),
             autofocus: true,
             // Entrée valide directement la quantité, sans toucher la souris.
             onSubmitted: (_) => confirm(dialogContext),

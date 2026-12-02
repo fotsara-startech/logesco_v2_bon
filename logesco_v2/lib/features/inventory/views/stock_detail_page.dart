@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -269,7 +270,7 @@ class _StockDetailPageState extends State<StockDetailPage> with TickerProviderSt
                       Expanded(
                         child: _buildQuantityCard(
                           'stock_quantities_available'.tr,
-                          stock.quantiteDisponible.toString(),
+                          formatQty(stock.quantiteDisponible),
                           Icons.inventory,
                           Colors.blue,
                         ),
@@ -278,7 +279,7 @@ class _StockDetailPageState extends State<StockDetailPage> with TickerProviderSt
                       Expanded(
                         child: _buildQuantityCard(
                           'stock_quantities_reserved'.tr,
-                          stock.quantiteReservee.toString(),
+                          formatQty(stock.quantiteReservee),
                           Icons.lock,
                           Colors.orange,
                         ),
@@ -288,7 +289,7 @@ class _StockDetailPageState extends State<StockDetailPage> with TickerProviderSt
                   const SizedBox(height: 16),
                   _buildQuantityCard(
                     'stock_quantities_total'.tr,
-                    stock.quantiteTotale.toString(),
+                    formatQty(stock.quantiteTotale),
                     Icons.inventory_2,
                     Colors.green,
                     isWide: true,
@@ -433,7 +434,7 @@ class _StockDetailPageState extends State<StockDetailPage> with TickerProviderSt
                       border: Border.all(color: isPositive ? Colors.green.withOpacity(0.3) : Colors.red.withOpacity(0.3)),
                     ),
                     child: Text(
-                      '${isPositive ? '+' : ''}${movement.changementQuantite}',
+                      '${isPositive ? '+' : ''}${formatQty(movement.changementQuantite)}',
                       style: TextStyle(color: isPositive ? Colors.green : Colors.red, fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),

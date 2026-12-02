@@ -42,7 +42,7 @@ class _DecisionsAlertState extends State<DecisionsAlert> {
   @override
   Widget build(BuildContext context) {
     if (_cases.isEmpty && _conflits == 0) return const SizedBox.shrink();
-    final unites = _cases.fold<int>(0, (s, c) => s + c.unitesVenduesSansSortie);
+    final unites = _cases.fold<double>(0, (s, c) => s + c.unitesVenduesSansSortie);
 
     return Padding(
       padding: widget.margin,

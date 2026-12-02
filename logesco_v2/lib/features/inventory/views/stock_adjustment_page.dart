@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -217,19 +218,17 @@ class _StockAdjustmentPageState extends State<StockAdjustmentPage> {
                             suffixText: 'procurement_units'.tr,
                             hintText: 'stock_adjustment_quantity_hint'.tr,
                           ),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
+                          keyboardType: QuantityUtils.keyboardType(),
+                          inputFormatters: QuantityUtils.inputFormatters(),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
                               return 'stock_movement_quantity_required'.tr;
                             }
-                            final quantity = int.tryParse(value);
+                            final quantity = QuantityUtils.parse(value);
                             if (quantity == null || quantity <= 0) {
                               return 'sales_invalid_quantity'.tr;
                             }
-                            if (!_isIncrement && quantity > _selectedStock!.quantiteDisponible) {
+                            if (!_isIncrement && quantity > _selectedStock!.quantiteDisponible + 1e-9) {
                               return 'stock_movement_quantity_exceeds'.tr;
                             }
                             return null;
@@ -256,7 +255,7 @@ class _StockAdjustmentPageState extends State<StockAdjustmentPage> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'inventory_nouveau_stock'.trParams({'calculateNewStock': '${_calculateNewStock()}'}),
+                                  'inventory_nouveau_stock'.trParams({'calculateNewStock': formatQty(_calculateNewStock())}),
                                   style: TextStyle(
                                     color: Theme.of(context).primaryColor,
                                     fontWeight: FontWeight.w500,
@@ -363,14 +362,14 @@ class _StockAdjustmentPageState extends State<StockAdjustmentPage> {
     );
   }
 
-  int _calculateNewStock() {
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
+  double _calculateNewStock() {
+    final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
     final currentStock = _selectedStock?.quantiteDisponible ?? 0;
 
     if (_isIncrement) {
-      return currentStock + quantity;
+      return QuantityUtils.round(currentStock + quantity);
     } else {
-      return currentStock - quantity;
+      return QuantityUtils.round(currentStock - quantity);
     }
   }
 
@@ -390,7 +389,7 @@ class _StockAdjustmentPageState extends State<StockAdjustmentPage> {
     });
 
     try {
-      final quantity = int.parse(_quantityController.text);
+      final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
       final changement = _isIncrement ? quantity : -quantity;
 
       final controller = Get.find<InventoryController>();

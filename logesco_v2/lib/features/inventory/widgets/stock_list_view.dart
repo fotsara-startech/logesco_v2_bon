@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/inventory_controller.dart';
@@ -190,7 +191,7 @@ class StockListItem extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'inventory_disponible'.trParams({'quantiteDisponible': '${stock.quantiteDisponible}'}),
+                  'inventory_disponible'.trParams({'quantiteDisponible': formatQty(stock.quantiteDisponible)}),
                   style: TextStyle(
                     color: Colors.grey[600],
                     fontSize: 12,
@@ -205,7 +206,7 @@ class StockListItem extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'inventory_reserve'.trParams({'quantiteReservee': '${stock.quantiteReservee}'}),
+                    'inventory_reserve'.trParams({'quantiteReservee': formatQty(stock.quantiteReservee)}),
                     style: TextStyle(
                       color: Colors.grey[600],
                       fontSize: 12,

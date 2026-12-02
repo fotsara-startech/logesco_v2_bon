@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:get/get.dart';
 import '../../../core/api/api_client.dart';
 
@@ -55,26 +56,26 @@ class DecisionOption {
 class DecisionSale {
   final String numeroVente;
   final DateTime? date;
-  final int quantite;
+  final double quantite;
 
   const DecisionSale({required this.numeroVente, required this.quantite, this.date});
 
   factory DecisionSale.fromJson(Map<String, dynamic> json) => DecisionSale(
         numeroVente: (json['numeroVente'] ?? '').toString(),
-        quantite: (json['quantite'] as num?)?.toInt() ?? 0,
+        quantite: (json['quantite'] as num?)?.toDouble() ?? 0.0,
         date: json['date'] != null ? DateTime.tryParse(json['date'].toString())?.toLocal() : null,
       );
 }
 
 class DecisionDuplicate {
-  final int quantite;
+  final double quantite;
   final DateTime? date;
   final DateTime? dateOriginal;
 
   const DecisionDuplicate({required this.quantite, this.date, this.dateOriginal});
 
   factory DecisionDuplicate.fromJson(Map<String, dynamic> json) => DecisionDuplicate(
-        quantite: (json['quantite'] as num?)?.toInt() ?? 0,
+        quantite: (json['quantite'] as num?)?.toDouble() ?? 0.0,
         date: json['date'] != null ? DateTime.tryParse(json['date'].toString())?.toLocal() : null,
         dateOriginal: json['dateOriginal'] != null ? DateTime.tryParse(json['dateOriginal'].toString())?.toLocal() : null,
       );
@@ -88,8 +89,8 @@ class DecisionCase {
   final String produitReference;
   final bool produitEstService;
   final String? boutiqueNom;
-  final int stockAffiche;
-  final int? dernierMouvementStock;
+  final double stockAffiche;
+  final double? dernierMouvementStock;
   final List<DecisionReason> raisons;
   final List<DecisionSale> ventes;
   final List<DecisionDuplicate> doublons;
@@ -124,8 +125,8 @@ class DecisionCase {
       produitReference: (produit['reference'] ?? '').toString(),
       produitEstService: produit['estService'] == true,
       boutiqueNom: boutique?['nom']?.toString(),
-      stockAffiche: (json['stockAffiche'] as num?)?.toInt() ?? 0,
-      dernierMouvementStock: (json['dernierMouvementStock'] as num?)?.toInt(),
+      stockAffiche: (json['stockAffiche'] as num?)?.toDouble() ?? 0.0,
+      dernierMouvementStock: (json['dernierMouvementStock'] as num?)?.toDouble(),
       raisons: liste('raisons', DecisionReason.fromJson),
       ventes: liste('ventes', DecisionSale.fromJson),
       doublons: liste('doublons', DecisionDuplicate.fromJson),
@@ -134,7 +135,7 @@ class DecisionCase {
     );
   }
 
-  int get unitesVenduesSansSortie => ventes.fold(0, (s, v) => s + v.quantite);
+  double get unitesVenduesSansSortie => ventes.fold(0.0, (s, v) => s + v.quantite);
 }
 
 /// Une des deux fiches en conflit (celle de ce poste ou celle du cloud), résumée en quelques lignes
@@ -255,7 +256,7 @@ class DecisionsService {
   Future<List<DecisionCase>?> fetch() async => (await fetchAll())?.cases;
 
   /// Applique la décision. Lève une exception portant le message du serveur en cas de refus.
-  Future<void> apply({required String caseKey, required String optionId, required int stockVu, int? cible}) async {
+  Future<void> apply({required String caseKey, required String optionId, required double stockVu, int? cible}) async {
     final response = await _api.post<Map<String, dynamic>>('/decisions/apply', {
       'caseKey': caseKey,
       'optionId': optionId,

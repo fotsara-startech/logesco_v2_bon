@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -336,7 +337,7 @@ class _ExpirationTabViewState extends State<ExpirationTabView> {
                   children: [
                     Icon(Icons.inventory_2, size: 18, color: Colors.grey.shade600),
                     const SizedBox(width: 8),
-                    Text('inventory_unites'.trParams({'quantite': '${date.quantite}'}), style: const TextStyle(fontSize: 14)),
+                    Text('inventory_unites'.trParams({'quantite': formatQty(date.quantite)}), style: const TextStyle(fontSize: 14)),
                   ],
                 ),
                 if (date.numeroLot != null)

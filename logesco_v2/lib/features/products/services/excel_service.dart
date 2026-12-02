@@ -1,4 +1,5 @@
-﻿import 'package:get/get.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:get/get.dart';
 import 'dart:typed_data';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
@@ -24,7 +25,7 @@ class ExcelService {
   Future<String?> exportProductsToExcel(List<Product> products) async {
     try {
       // Récupérer les stocks pour tous les produits
-      Map<int, int> stockMap = {};
+      Map<int, double> stockMap = {};
       if (_inventoryService != null) {
         try {
           final stockResponse = await _inventoryService!.getStock(limit: 10000);
@@ -78,7 +79,7 @@ class ExcelService {
         final product = products[i];
         final rowIndex = i + 1;
         // Quantité en stock : 0 si aucun mouvement/stock enregistré
-        final quantite = product.estService ? 0 : (stockMap[product.id] ?? 0);
+        final double quantite = product.estService ? 0.0 : (stockMap[product.id] ?? 0.0);
 
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowIndex)).value = TextCellValue(product.reference);
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: rowIndex)).value = TextCellValue(product.nom);
@@ -91,7 +92,7 @@ class ExcelService {
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: rowIndex)).value = DoubleCellValue(product.remiseMaxAutorisee);
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 9, rowIndex: rowIndex)).value = TextCellValue(product.estActif ? 'Oui' : 'Non');
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 10, rowIndex: rowIndex)).value = TextCellValue(product.estService ? 'Oui' : 'Non');
-        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 11, rowIndex: rowIndex)).value = IntCellValue(quantite);
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 11, rowIndex: rowIndex)).value = quantite == quantite.truncateToDouble() ? IntCellValue(quantite.toInt()) : DoubleCellValue(quantite);
       }
 
       // Ajuster la largeur des colonnes
@@ -260,7 +261,7 @@ class ExcelService {
             print('');
 
             // Toujours créer le stock, même si la quantité n'est pas spécifiée (par défaut: 0)
-            int quantiteInitiale = _parseInt(quantiteStr) ?? 0;
+            double quantiteInitiale = QuantityUtils.parse(quantiteStr) ?? 0;
             print('');
 
             initialStocks.add(InitialStock(
@@ -492,7 +493,7 @@ class ImportResult {
 /// Stock initial pour un produit
 class InitialStock {
   final String productReference;
-  final int quantite;
+  final double quantite;
 
   InitialStock({
     required this.productReference,

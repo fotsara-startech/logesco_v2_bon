@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:get/get.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -104,8 +105,8 @@ class InventoryService {
                   final stock = Stock(
                     id: _safeExtractInt(stockData, ['id']),
                     produitId: _safeExtractInt(stockData, ['produitId', 'productId', 'product_id']),
-                    quantiteDisponible: _safeExtractInt(stockData, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']),
-                    quantiteReservee: _safeExtractInt(stockData, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']),
+                    quantiteDisponible: _safeExtractQty(stockData, ['quantiteDisponible', 'quantite_disponible', 'availableQuantity', 'available_quantity']),
+                    quantiteReservee: _safeExtractQty(stockData, ['quantiteReservee', 'quantite_reservee', 'reservedQuantity', 'reserved_quantity']),
                     derniereMaj: DateTime.now(),
                   );
                   stocks.add(stock);
@@ -146,6 +147,15 @@ class InventoryService {
   }
 
   // Méthode helper pour extraire des entiers de manière sécurisée
+  /// Quantité (entière ou décimale) lue sous l'une des clés données ; 0 si absente
+  static double _safeExtractQty(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final v = QuantityUtils.fromJsonOrNull(json[key]);
+      if (v != null) return v;
+    }
+    return 0;
+  }
+
   static int _safeExtractInt(Map<String, dynamic> json, List<String> keys) {
     for (String key in keys) {
       if (json.containsKey(key) && json[key] != null) {
@@ -421,7 +431,7 @@ class InventoryService {
 
   Future<Stock> adjustStock({
     required int produitId,
-    required int changementQuantite,
+    required double changementQuantite,
     String? notes,
   }) async {
     try {
@@ -464,13 +474,13 @@ class InventoryService {
   }
 
   /// Crée un ajustement de stock de test
-  Stock _createTestStockAdjustment(int produitId, int changementQuantite, String? notes) {
+  Stock _createTestStockAdjustment(int produitId, double changementQuantite, String? notes) {
     // Trouver le stock existant ou en créer un nouveau
     final existingStock = TestDataService.getTestStockByProductId(produitId);
 
     if (existingStock != null) {
       // Mettre à jour le stock existant
-      final newQuantite = (existingStock.quantiteDisponible + changementQuantite).clamp(0, 9999);
+      final newQuantite = QuantityUtils.round(existingStock.quantiteDisponible + changementQuantite).clamp(0.0, 999999.0).toDouble();
       return Stock(
         id: existingStock.id,
         produitId: produitId,
@@ -482,7 +492,7 @@ class InventoryService {
       );
     } else {
       // Créer un nouveau stock
-      final newQuantite = changementQuantite.clamp(0, 9999);
+      final newQuantite = changementQuantite.clamp(0.0, 999999.0).toDouble();
       return Stock(
         id: produitId,
         produitId: produitId,
@@ -630,7 +640,7 @@ class InventoryService {
   Future<StockMovement> createStockMovement({
     required int produitId,
     required String typeMouvement,
-    required int changementQuantite,
+    required double changementQuantite,
     String? notes,
     int? referenceId,
     String? typeReference,

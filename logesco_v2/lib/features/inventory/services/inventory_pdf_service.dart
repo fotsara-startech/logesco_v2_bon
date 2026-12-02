@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -287,7 +288,7 @@ class InventoryPdfService {
     final total = movements.length;
     final entrees = movements.where((m) => m.changementQuantite > 0).length;
     final sorties = movements.where((m) => m.changementQuantite < 0).length;
-    final net = movements.fold<int>(0, (s, m) => s + m.changementQuantite);
+    final net = movements.fold<double>(0, (s, m) => s + m.changementQuantite);
 
     return pw.Row(children: [
       _summaryCard('lbl_total_movements'.tr, total.toString(), _cardBlue, _cardBlueBg),
@@ -428,7 +429,7 @@ class InventoryPdfService {
               _cell(m.produit?.reference ?? '-'),
               _cell(m.produit?.nom ?? 'inventory_produit'.trParams({'produitId': '${m.produitId}'})),
               _cell(_movementLabel(m.typeMouvement), align: pw.TextAlign.center),
-              _cell('${isPos ? '+' : ''}${m.changementQuantite}', align: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: isPos ? _cardGreen : _cardRed, fontSize: 9)),
+              _cell('${isPos ? '+' : ''}${formatQty(m.changementQuantite)}', align: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: isPos ? _cardGreen : _cardRed, fontSize: 9)),
               _cell(m.notes ?? '-', style: pw.TextStyle(fontSize: 8, color: _grey)),
             ],
           );

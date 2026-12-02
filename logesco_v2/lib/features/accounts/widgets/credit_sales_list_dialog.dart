@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/account.dart';
@@ -147,7 +148,7 @@ class _CreditSalesListDialogState extends State<CreditSalesListDialog> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${p.quantite} x ${p.nom}',
+                            '${formatQty(p.quantite)} x ${p.nom}',
                             style: const TextStyle(fontSize: 12),
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -2,6 +2,7 @@
  * Service pour la gestion des mouvements de stock (entrée/sortie)
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -21,7 +22,7 @@ class StockMovementService {
   /// Crée un mouvement d'entrée de stock
   Future<StockMovement> createEntreeStock({
     required int produitId,
-    required int quantite,
+    required double quantite,
     required String motif,
     String? notes,
     int? referenceId,
@@ -40,7 +41,7 @@ class StockMovementService {
   /// Crée un mouvement de sortie de stock
   Future<StockMovement> createSortieStock({
     required int produitId,
-    required int quantite,
+    required double quantite,
     required String motif,
     String? notes,
     int? referenceId,
@@ -59,7 +60,7 @@ class StockMovementService {
   /// Crée un mouvement de correction de stock
   Future<StockMovement> createCorrectionStock({
     required int produitId,
-    required int changementQuantite,
+    required double changementQuantite,
     required String motif,
     String? notes,
   }) async {
@@ -75,7 +76,7 @@ class StockMovementService {
   /// Crée un mouvement de transfert de stock
   Future<StockMovement> createTransfertStock({
     required int produitId,
-    required int quantite,
+    required double quantite,
     required String destination,
     String? notes,
     int? referenceId,
@@ -94,7 +95,7 @@ class StockMovementService {
   Future<StockMovement> _createMouvement({
     required int produitId,
     required String typeMouvement,
-    required int changementQuantite,
+    required double changementQuantite,
     String? notes,
     int? referenceId,
     String? typeReference,

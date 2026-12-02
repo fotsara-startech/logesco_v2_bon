@@ -244,7 +244,7 @@ class ProcurementController extends GetxController {
   }
 
   /// Ajoute un produit à la nouvelle commande
-  void ajouterProduit(Product produit, int quantite, double coutUnitaire) {
+  void ajouterProduit(Product produit, double quantite, double coutUnitaire) {
     // Vérifier si le produit n'est pas déjà dans la liste
     final existingIndex = detailsCommande.indexWhere((d) => d.produit.id == produit.id);
 
@@ -410,7 +410,7 @@ class ProcurementController extends GetxController {
 /// Classe helper pour la création de détails de commande
 class DetailCommandeCreation {
   final Product produit;
-  final int quantite;
+  final double quantite;
   final double coutUnitaire;
 
   DetailCommandeCreation({

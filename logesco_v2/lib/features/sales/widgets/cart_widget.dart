@@ -1,9 +1,10 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/sales_controller.dart';
 
 class CartWidget extends StatelessWidget {
-  final Function(int productId, int quantity) onQuantityChanged;
+  final Function(int productId, double quantity) onQuantityChanged;
   final Function(int productId, double price) onPriceChanged;
   final Function(int productId) onRemoveItem;
 
@@ -59,7 +60,7 @@ class CartWidget extends StatelessWidget {
           // pas dans un espace de hauteur fixe/estimée.
           ...controller.cartItems.map(
             (item) => _CartItem(
-              key: ValueKey('${item.productId}_${item.quantity}'), // Clé unique basée sur l'ID et la quantité
+              key: ValueKey('${item.productId}_${formatQty(item.quantity)}'), // Clé unique basée sur l'ID et la quantité
               item: item,
               onQuantityChanged: onQuantityChanged,
               onPriceChanged: onPriceChanged,
@@ -165,7 +166,7 @@ class CartWidget extends StatelessWidget {
 
 class _CartItem extends StatefulWidget {
   final dynamic item;
-  final Function(int productId, int quantity) onQuantityChanged;
+  final Function(int productId, double quantity) onQuantityChanged;
   final Function(int productId, double price) onPriceChanged;
   final Function(int productId) onRemove;
 
@@ -195,12 +196,12 @@ class _CartItemState extends State<_CartItem> {
   /// Quantité maximale pour cet article : le stock disponible ne tient déjà
   /// plus compte de ce qui est dans le panier, donc on rajoute sa propre
   /// quantité actuelle pour connaître la vraie marge de manœuvre.
-  int get _maxQuantity {
+  double get _maxQuantity {
     try {
       final controller = Get.find<SalesController>();
-      return controller.getAvailableQuantity(widget.item.productId) + (widget.item.quantity as int);
+      return QuantityUtils.round(controller.getAvailableQuantity(widget.item.productId) + widget.item.quantity);
     } catch (_) {
-      return widget.item.quantity as int;
+      return widget.item.quantity;
     }
   }
 
@@ -216,7 +217,7 @@ class _CartItemState extends State<_CartItem> {
   @override
   void initState() {
     super.initState();
-    _quantityController = TextEditingController(text: widget.item.quantity.toString());
+    _quantityController = TextEditingController(text: formatQty(widget.item.quantity));
     _priceController = TextEditingController(text: widget.item.unitPrice.toStringAsFixed(2));
     _priceFocusNode = FocusNode();
     // Dès que le champ perd le focus (l'utilisateur clique ailleurs, ex:
@@ -243,8 +244,8 @@ class _CartItemState extends State<_CartItem> {
   @override
   Widget build(BuildContext context) {
     // Ne synchroniser que si l'utilisateur n'est pas en train de taper
-    if (!_isUserTyping && _quantityController.text != widget.item.quantity.toString()) {
-      _quantityController.text = widget.item.quantity.toString();
+    if (!_isUserTyping && _quantityController.text != formatQty(widget.item.quantity)) {
+      _quantityController.text = formatQty(widget.item.quantity);
     }
     if (!_isUserTypingPrice && _priceController.text != widget.item.unitPrice.toStringAsFixed(2)) {
       _priceController.text = widget.item.unitPrice.toStringAsFixed(2);
@@ -331,16 +332,17 @@ class _CartItemState extends State<_CartItem> {
                           isDense: true,
                         ),
                         textAlign: TextAlign.center,
-                        keyboardType: TextInputType.number,
+                        keyboardType: QuantityUtils.keyboardType(),
+                        inputFormatters: QuantityUtils.inputFormatters(),
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                         onChanged: (value) {
                           _isUserTyping = true;
-                          final quantity = int.tryParse(value);
+                          final quantity = QuantityUtils.parse(value);
                           setState(() {
                             if (quantity == null || quantity <= 0) {
                               _qtyError = 'sales_invalid_quantity'.tr;
                             } else if (quantity > _maxQuantity) {
-                              _qtyError = 'sales_stock_insufficient_detail'.trParams({'requested': quantity.toString(), 'available': _maxQuantity.toString()});
+                              _qtyError = 'sales_stock_insufficient_detail'.trParams({'requested': formatQty(quantity), 'available': formatQty(_maxQuantity)});
                             } else {
                               _qtyError = null;
                             }
@@ -352,13 +354,13 @@ class _CartItemState extends State<_CartItem> {
                         },
                         onFieldSubmitted: (value) {
                           _isUserTyping = false;
-                          final quantity = int.tryParse(value);
-                          if (quantity != null && quantity > 0 && quantity <= _maxQuantity) {
+                          final quantity = QuantityUtils.parse(value);
+                          if (quantity != null && quantity > 0 && quantity <= _maxQuantity + 1e-9) {
                             widget.onQuantityChanged(widget.item.productId, quantity);
                           } else {
                             // Valeur invalide ou hors stock à la validation : on
                             // annule la saisie et on revient à la quantité actuelle.
-                            _quantityController.text = widget.item.quantity.toString();
+                            _quantityController.text = formatQty(widget.item.quantity);
                           }
                           setState(() => _qtyError = null);
                           _reportLineError();

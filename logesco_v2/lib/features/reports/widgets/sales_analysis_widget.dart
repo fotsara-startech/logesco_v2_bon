@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/activity_report.dart';
@@ -282,7 +283,7 @@ class SalesAnalysisWidget extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'reports_sales_quantity_sold'.trParams({'quantity': product.quantitySold.toString()}),
+                            'reports_sales_quantity_sold'.trParams({'quantity': formatQty(product.quantitySold)}),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey.shade600,

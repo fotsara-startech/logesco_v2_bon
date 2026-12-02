@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/boutique_controller.dart';
@@ -139,7 +140,7 @@ class _TransfertFormState extends State<_TransfertForm> {
       sourceBoutiqueId: _source!.id,
       destBoutiqueId: _destination!.id,
       produitId: produitId,
-      quantite: int.parse(_quantiteCtrl.text.trim()),
+      quantite: (QuantityUtils.parse(_quantiteCtrl.text) ?? 0),
       notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
     );
 
@@ -293,7 +294,7 @@ class _TransfertFormState extends State<_TransfertForm> {
                     final dispo = s['quantiteDisponible'] as int? ?? 0;
                     return DropdownMenuItem(
                       value: s,
-                      child: Text('boutiques_dispo'.trParams({'nom': '${nom}', 'dispo': '${dispo}'})),
+                      child: Text('boutiques_dispo'.trParams({'nom': '${nom}', 'dispo': formatQty(dispo)})),
                     );
                   }).toList(),
                   onChanged: (v) => setState(() => _selectedProduit = v),
@@ -308,7 +309,8 @@ class _TransfertFormState extends State<_TransfertForm> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _quantiteCtrl,
-                keyboardType: TextInputType.number,
+                keyboardType: QuantityUtils.keyboardType(),
+ inputFormatters: QuantityUtils.inputFormatters(),
                 decoration: InputDecoration(
                   labelText: 'boutiques_quantite_transferer'.tr,
                   prefixIcon: Icon(Icons.numbers),
@@ -316,11 +318,11 @@ class _TransfertFormState extends State<_TransfertForm> {
                 ),
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'Requis';
-                  final n = int.tryParse(v);
+                  final n = QuantityUtils.parse(v);
                   if (n == null || n <= 0) return 'expiration_dialog_quantity_invalid'.tr;
                   if (_selectedProduit != null) {
                     final dispo = _selectedProduit!['quantiteDisponible'] as int? ?? 0;
-                    if (n > dispo) return 'boutiques_stock_insuffisant_max'.trParams({'dispo': '${dispo}'});
+                    if (n > dispo) return 'boutiques_stock_insuffisant_max'.trParams({'dispo': formatQty(dispo)});
                   }
                   return null;
                 },
@@ -457,7 +459,7 @@ class _TransfertCard extends StatelessWidget {
                     color: Colors.blue[50],
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text('boutiques_unites'.trParams({'quantite': '${transfert.quantite}'}), style: TextStyle(fontSize: 12, color: Colors.blue[700], fontWeight: FontWeight.w600)),
+                  child: Text('boutiques_unites'.trParams({'quantite': formatQty(transfert.quantite)}), style: TextStyle(fontSize: 12, color: Colors.blue[700], fontWeight: FontWeight.w600)),
                 ),
               ],
             ),

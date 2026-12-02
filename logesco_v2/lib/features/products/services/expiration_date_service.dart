@@ -26,7 +26,7 @@ class ExpirationDateService {
   Future<ExpirationDate> createExpirationDate({
     required int produitId,
     required DateTime datePeremption,
-    required int quantite,
+    required double quantite,
     String? numeroLot,
     String? notes,
     int? boutiqueId,
@@ -216,7 +216,7 @@ class ExpirationDateService {
   Future<ExpirationDate> updateExpirationDate(
     int id, {
     DateTime? datePeremption,
-    int? quantite,
+    double? quantite,
     String? numeroLot,
     String? notes,
     bool? estEpuise,

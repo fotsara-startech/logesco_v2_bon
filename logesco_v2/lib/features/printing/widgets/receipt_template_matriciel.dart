@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import '../models/receipt_model.dart';
 import '../models/print_format.dart' as print_models;
@@ -94,7 +95,7 @@ class ReceiptTemplateMatriciel extends ReceiptTemplateBase {
               _row(
                 item.productReference,
                 item.productName,
-                item.quantity.toString(),
+                formatQty(item.quantity),
                 puGross.toStringAsFixed(0),
                 item.hasDiscount ? item.discountAmount.toStringAsFixed(0) : '',
                 item.unitPrice.toStringAsFixed(0),

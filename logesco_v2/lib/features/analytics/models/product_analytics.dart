@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 class ProductAnalytics {
   final ProductInfo produit;
   final ProductStatistics statistiques;
@@ -68,7 +69,7 @@ class CategoryInfo {
 }
 
 class ProductStatistics {
-  final int quantiteVendue;
+  final double quantiteVendue;
   final double chiffreAffaires;
   final int nombreTransactions;
   final double prixMoyenVente;
@@ -86,7 +87,7 @@ class ProductStatistics {
 
   factory ProductStatistics.fromJson(Map<String, dynamic> json) {
     return ProductStatistics(
-      quantiteVendue: json['quantiteVendue'] ?? 0,
+      quantiteVendue: QuantityUtils.fromJson(json['quantiteVendue']),
       chiffreAffaires: (json['chiffreAffaires'] as num).toDouble(),
       nombreTransactions: json['nombreTransactions'] ?? 0,
       prixMoyenVente: (json['prixMoyenVente'] as num).toDouble(),
@@ -99,7 +100,7 @@ class ProductStatistics {
 class GlobalStatistics {
   final int nombreProduitsVendus;
   final double chiffreAffairesTotal;
-  final int quantiteTotaleVendue;
+  final double quantiteTotaleVendue;
   final int nombreTransactionsTotal;
 
   GlobalStatistics({
@@ -113,7 +114,7 @@ class GlobalStatistics {
     return GlobalStatistics(
       nombreProduitsVendus: json['nombreProduitsVendus'] ?? 0,
       chiffreAffairesTotal: (json['chiffreAffairesTotal'] as num).toDouble(),
-      quantiteTotaleVendue: json['quantiteTotaleVendue'] ?? 0,
+      quantiteTotaleVendue: QuantityUtils.fromJson(json['quantiteTotaleVendue']),
       nombreTransactionsTotal: json['nombreTransactionsTotal'] ?? 0,
     );
   }

@@ -8,7 +8,7 @@ import 'package:logesco_v2/features/decisions/widgets/decisions_alert.dart';
 class _Appel {
   final String caseKey;
   final String optionId;
-  final int stockVu;
+  final double stockVu;
   final int? cible;
   _Appel(this.caseKey, this.optionId, this.stockVu, this.cible);
 }
@@ -36,7 +36,7 @@ class _FakeService implements DecisionsService {
   }
 
   @override
-  Future<void> apply({required String caseKey, required String optionId, required int stockVu, int? cible}) async {
+  Future<void> apply({required String caseKey, required String optionId, required double stockVu, int? cible}) async {
     if (erreur != null) throw Exception(erreur);
     appels.add(_Appel(caseKey, optionId, stockVu, cible));
     cases = cases!.where((c) => c.key != caseKey).toList();

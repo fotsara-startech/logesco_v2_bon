@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/inventory_getx_controller.dart';
 import '../models/stock_model.dart';
@@ -149,8 +150,8 @@ class _StockListViewState extends State<StockListGetxView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (product?.reference != null) Text('${'stock_stock_ref'.tr} ${product!.reference}'),
-            Text('${'stock_stock_available'.tr} ${stock.quantiteDisponible}'),
-            if (stock.quantiteReservee > 0) Text('${'stock_stock_reserved'.tr} ${stock.quantiteReservee}'),
+            Text('${'stock_stock_available'.tr} ${formatQty(stock.quantiteDisponible)}'),
+            if (stock.quantiteReservee > 0) Text('${'stock_stock_reserved'.tr} ${formatQty(stock.quantiteReservee)}'),
             if (isLowStock)
               Text(
                 'stock_stock_low'.tr,

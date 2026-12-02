@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -61,7 +62,7 @@ class TopProductsCard extends StatelessWidget {
             final product = products[index];
             final rank = index + 1;
             final name = product['nom'] ?? 'pdf_unknown_product'.tr;
-            final quantity = (product['quantite'] ?? product['count'] ?? 0) as int;
+            final quantity = QuantityUtils.fromJson(product['quantite'] ?? product['count'] ?? 0);
             final revenue = (product['revenue'] ?? 0.0) as double;
 
             // Couleur selon le rang
@@ -119,7 +120,7 @@ class TopProductsCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          '$quantity ${'dashboard_units_sold'.tr}',
+                          '${formatQty(quantity)} ${'dashboard_units_sold'.tr}',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey[500],

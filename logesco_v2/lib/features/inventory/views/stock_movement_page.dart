@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -251,19 +252,17 @@ class _StockMovementPageState extends State<StockMovementPage> {
                             ),
                             suffixText: 'stock_units'.tr,
                           ),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
+                          keyboardType: QuantityUtils.keyboardType(),
+                          inputFormatters: QuantityUtils.inputFormatters(),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
                               return 'stock_movement_quantity_required'.tr;
                             }
-                            final quantity = int.tryParse(value);
+                            final quantity = QuantityUtils.parse(value);
                             if (quantity == null || quantity <= 0) {
                               return 'stock_movement_quantity_invalid'.tr;
                             }
-                            if (_selectedType == 'sortie' && quantity > _selectedStock!.quantiteDisponible) {
+                            if (_selectedType == 'sortie' && quantity > _selectedStock!.quantiteDisponible + 1e-9) {
                               return 'stock_movement_quantity_exceeds'.tr;
                             }
                             return null;
@@ -436,8 +435,8 @@ class _StockMovementPageState extends State<StockMovementPage> {
     }
   }
 
-  int _calculateNewStock() {
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
+  double _calculateNewStock() {
+    final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
     final currentStock = _selectedStock?.quantiteDisponible ?? 0;
 
     switch (_selectedType) {
@@ -497,7 +496,7 @@ class _StockMovementPageState extends State<StockMovementPage> {
     });
 
     try {
-      final quantity = int.parse(_quantityController.text);
+      final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
       final controller = Get.find<InventoryGetxController>();
 
       final success = await controller.createStockMovement(
@@ -693,7 +692,7 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
                                 children: [
                                   Text('${'stock_product_reference'.tr}: ${produit.reference}'),
                                   Text(
-                                    '${'stock_quantities_available'.tr}: ${stock.quantiteDisponible} ${'stock_units'.tr}',
+                                    '${'stock_quantities_available'.tr}: ${formatQty(stock.quantiteDisponible)} ${'stock_units'.tr}',
                                     style: TextStyle(
                                       color: stock.quantiteDisponible > 0 ? Colors.green : Colors.red,
                                       fontWeight: FontWeight.w500,

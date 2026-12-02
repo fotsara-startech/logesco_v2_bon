@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
@@ -889,7 +890,7 @@ class ActivityReportService {
   }
 
   List<TopProduct> _getTopProducts(List<Sale> sales) {
-    final Map<String, int> productQuantities = {};
+    final Map<String, double> productQuantities = {};
     final Map<String, double> productRevenues = {};
 
     for (final sale in sales) {
@@ -898,7 +899,7 @@ class ActivityReportService {
         final quantity = detail.quantite;
         final revenue = detail.prixUnitaire * detail.quantite;
 
-        productQuantities[productName] = (productQuantities[productName] ?? 0) + quantity;
+        productQuantities[productName] = (productQuantities[productName] ?? 0.0) + quantity;
         productRevenues[productName] = (productRevenues[productName] ?? 0.0) + revenue;
       }
     }

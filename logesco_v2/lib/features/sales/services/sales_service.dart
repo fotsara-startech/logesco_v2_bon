@@ -301,7 +301,7 @@ class SalesService {
     int saleId, {
     required int detailId,
     required int produitId,
-    required int quantite,
+    required double quantite,
     double montantVerse = 0,
   }) async {
     try {

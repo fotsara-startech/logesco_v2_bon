@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/inventory_getx_controller.dart';
 import '../models/stock_model.dart';
@@ -127,7 +128,7 @@ class StockMovementsGetxView extends GetView<InventoryGetxController> {
     final typeColor = _getTypeColor(movement.typeMouvement);
 
     // Obtenir le stock actuel de la boutique concernée
-    int stockActuel = 0;
+    double stockActuel = 0;
     if (movement.boutiqueId != null && movement.produit?.stocksBoutiques != null) {
       // Chercher le stock de la boutique spécifique
       final stockBoutique = movement.produit!.stocksBoutiques!.firstWhereOrNull((s) => s.boutiqueId == movement.boutiqueId);
@@ -176,7 +177,7 @@ class StockMovementsGetxView extends GetView<InventoryGetxController> {
                   ),
                 ),
                 Text(
-                  '$stockInitial',
+                  formatQty(stockInitial),
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.grey[700],
@@ -188,7 +189,7 @@ class StockMovementsGetxView extends GetView<InventoryGetxController> {
                   color: Colors.grey[500],
                 ),
                 Text(
-                  '${isPositive ? '+' : ''}${movement.changementQuantite}',
+                  '${isPositive ? '+' : ''}${formatQty(movement.changementQuantite)}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -201,7 +202,7 @@ class StockMovementsGetxView extends GetView<InventoryGetxController> {
                   color: Colors.grey[500],
                 ),
                 Text(
-                  '$stockFinal',
+                  formatQty(stockFinal),
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.blue[700],
@@ -222,7 +223,7 @@ class StockMovementsGetxView extends GetView<InventoryGetxController> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${isPositive ? '+' : ''}${movement.changementQuantite}',
+              '${isPositive ? '+' : ''}${formatQty(movement.changementQuantite)}',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,

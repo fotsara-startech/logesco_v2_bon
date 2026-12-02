@@ -2,6 +2,7 @@
  * Service pour les suggestions d'approvisionnement basées sur les ventes et stocks
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -121,7 +122,7 @@ class ProcurementSuggestionService {
 class SuggestionApprovisionnement {
   final int id;
   final Product produit;
-  final int stockActuel;
+  final double stockActuel;
   final int seuilMinimum;
   final double moyenneVentesJournalieres;
   final double quantiteSuggeree; // Changed from int to double
@@ -151,7 +152,7 @@ class SuggestionApprovisionnement {
     return SuggestionApprovisionnement(
       id: json['id'] ?? 0,
       produit: Product.fromJson(json['produit']),
-      stockActuel: json['stockActuel'] ?? 0,
+      stockActuel: QuantityUtils.fromJson(json['stockActuel']),
       seuilMinimum: json['seuilMinimum'] ?? 0,
       moyenneVentesJournalieres: (json['moyenneVentesJournalieres'] ?? 0.0).toDouble(),
       quantiteSuggeree: (json['quantiteSuggeree'] ?? 0.0).toDouble(), // Changed to handle double

@@ -2,6 +2,7 @@
  * Dialogue pour créer une nouvelle commande d'approvisionnement
  */
 
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -388,7 +389,7 @@ class _CreateCommandeDialogState extends State<CreateCommandeDialog> {
                   Row(
                     children: [
                       Text(
-                        '${'procurement_qty'.tr}: ${detail.quantite}',
+                        '${'procurement_qty'.tr}: ${formatQty(detail.quantite)}',
                         style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(width: 16),
@@ -443,7 +444,7 @@ class _CreateCommandeDialogState extends State<CreateCommandeDialog> {
     );
 
     if (result != null) {
-      final quantity = result['quantity'] as int;
+      final quantity = (result['quantity'] as num).toDouble();
       final unitCost = result['unitCost'] as double;
       widget.controller.ajouterProduit(detail.produit, quantity, unitCost);
     }
@@ -506,7 +507,7 @@ class _CreateCommandeDialogState extends State<CreateCommandeDialog> {
 
       if (result != null) {
         final product = result['product'] as Product;
-        final quantity = result['quantity'] as int;
+        final quantity = (result['quantity'] as num).toDouble();
         final unitCost = result['unitCost'] as double;
 
         widget.controller.ajouterProduit(product, quantity, unitCost);
@@ -551,7 +552,7 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
 
   List<Product> filteredProducts = [];
   bool _isSearching = false;
-  final RxMap<int, int> _productStocks = RxMap<int, int>(); // Cache reactif pour les stocks
+  final RxMap<int, double> _productStocks = RxMap<int, double>(); // Cache reactif pour les stocks
 
   @override
   void initState() {
@@ -589,7 +590,7 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
           }
         } catch (e) {
           print('⚠️ Erreur chargement stock ${product.nom}: $e');
-          _productStocks[product.id] = 0; // Définir à 0 en cas d'erreur
+          _productStocks[product.id] = 0.0; // Définir à 0 en cas d'erreur
         }
       });
 
@@ -851,12 +852,13 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
                                 border: const OutlineInputBorder(),
                                 suffixText: 'procurement_units'.tr,
                               ),
-                              keyboardType: TextInputType.number,
+                              keyboardType: QuantityUtils.keyboardType(),
+ inputFormatters: QuantityUtils.inputFormatters(),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
                                   return 'required'.tr;
                                 }
-                                final quantity = int.tryParse(value);
+                                final quantity = QuantityUtils.parse(value);
                                 if (quantity == null || quantity <= 0) {
                                   return 'procurement_quantity_positive'.tr;
                                 }
@@ -967,11 +969,11 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
       } else if (isLowStock) {
         stockColor = Colors.orange;
         stockIcon = Icons.warning;
-        stockText = '${'inventory_alerts_low_stock'.tr}: $rawStock ${'procurement_units'.tr}';
+        stockText = '${'inventory_alerts_low_stock'.tr}: ${formatQty(rawStock)} ${'procurement_units'.tr}';
       } else {
         stockColor = Colors.green;
         stockIcon = Icons.check_circle;
-        stockText = '${'procurement_current_stock'.tr}: $rawStock ${'procurement_units'.tr}';
+        stockText = '${'procurement_current_stock'.tr}: ${formatQty(rawStock)} ${'procurement_units'.tr}';
       }
 
       return Row(
@@ -996,14 +998,14 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
   }
 
   double _calculateTotal() {
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
+    final quantity = QuantityUtils.parse(_quantityController.text) ?? 0;
     final unitCost = double.tryParse(_unitCostController.text) ?? 0;
     return quantity * unitCost;
   }
 
   void _addProduct() {
     if (_formKey.currentState?.validate() ?? false) {
-      final quantity = int.parse(_quantityController.text);
+      final quantity = (QuantityUtils.parse(_quantityController.text) ?? 0);
       final unitCost = double.parse(_unitCostController.text);
 
       Navigator.of(context).pop({
@@ -1129,7 +1131,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   @override
   void initState() {
     super.initState();
-    _quantityController = TextEditingController(text: widget.detail.quantite.toString());
+    _quantityController = TextEditingController(text: formatQty(widget.detail.quantite));
     _unitCostController = TextEditingController(text: widget.detail.coutUnitaire.toStringAsFixed(0));
   }
 
@@ -1175,7 +1177,8 @@ class _EditProductDialogState extends State<_EditProductDialog> {
             // Quantité
             TextFormField(
               controller: _quantityController,
-              keyboardType: TextInputType.number,
+              keyboardType: QuantityUtils.keyboardType(),
+ inputFormatters: QuantityUtils.inputFormatters(),
               decoration: InputDecoration(
                 labelText: 'procurement_qty'.tr,
                 border: const OutlineInputBorder(),
@@ -1183,7 +1186,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) return 'procurement_qty_required'.tr;
-                final qty = int.tryParse(value);
+                final qty = QuantityUtils.parse(value);
                 if (qty == null || qty <= 0) return 'procurement_qty_invalid'.tr;
                 return null;
               },
@@ -1230,7 +1233,7 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   void _confirmer() {
     if (_formKey.currentState?.validate() ?? false) {
       Navigator.of(context).pop({
-        'quantity': int.parse(_quantityController.text),
+        'quantity': (QuantityUtils.parse(_quantityController.text) ?? 0),
         'unitCost': double.parse(_unitCostController.text.replaceAll(',', '.')),
       });
     }

@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
@@ -311,7 +312,7 @@ class _SuggestionsPageState extends State<SuggestionsPage> {
                   Expanded(
                     child: _buildInfoItem(
                       'procurement_suggestion_current_stock',
-                      suggestion.stockActuel.toString(),
+                      formatQty(suggestion.stockActuel),
                       Icons.inventory,
                       suggestion.estEnRupture ? Colors.red : Colors.blue,
                     ),

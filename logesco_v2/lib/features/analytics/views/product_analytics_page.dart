@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:logesco_v2/shared/themes/app_theme.dart';
 import 'package:get/get.dart';
 import '../services/analytics_service.dart';
@@ -212,7 +213,7 @@ class _ProductAnalyticsPageState extends State<ProductAnalyticsPage> {
                 Expanded(
                   child: _buildStatCard(
                     'analytics_total_quantity'.tr,
-                    '${stats.quantiteTotaleVendue}',
+                    formatQty(stats.quantiteTotaleVendue),
                     Icons.shopping_cart,
                     Colors.orange,
                   ),
@@ -411,7 +412,7 @@ class _ProductAnalyticsPageState extends State<ProductAnalyticsPage> {
             children: [
               _buildMetric('analytics_ca'.tr, '${product.statistiques.chiffreAffaires.toStringAsFixed(0)} FCFA'),
               const SizedBox(width: 16),
-              _buildMetric('analytics_qty'.tr, '${product.statistiques.quantiteVendue}'),
+              _buildMetric('analytics_qty'.tr, formatQty(product.statistiques.quantiteVendue)),
               const SizedBox(width: 16),
               _buildMetric('analytics_trans'.tr, '${product.statistiques.nombreTransactions}'),
             ],

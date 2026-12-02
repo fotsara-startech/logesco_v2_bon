@@ -1,11 +1,12 @@
-﻿import 'package:get/get.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:get/get.dart';
 /// Modèle pour les dates de péremption des produits
 class ExpirationDate {
   final int id;
   final int produitId;
   final int boutiqueId;
   final DateTime datePeremption;
-  final int quantite;
+  final double quantite;
   final String? numeroLot;
   final DateTime dateEntree;
   final String? notes;
@@ -47,7 +48,7 @@ class ExpirationDate {
       produitId: json['produitId'] as int,
       boutiqueId: json['boutiqueId'] as int? ?? 1, // Valeur par défaut si pas présent
       datePeremption: DateTime.parse(json['datePeremption'] as String).toLocal(),
-      quantite: json['quantite'] as int,
+      quantite: QuantityUtils.fromJson(json['quantite']),
       numeroLot: json['numeroLot'] as String?,
       dateEntree: DateTime.parse(json['dateEntree'] as String).toLocal(),
       notes: json['notes'] as String?,
@@ -137,7 +138,7 @@ class ExpirationDate {
     int? produitId,
     int? boutiqueId,
     DateTime? datePeremption,
-    int? quantite,
+    double? quantite,
     String? numeroLot,
     DateTime? dateEntree,
     String? notes,

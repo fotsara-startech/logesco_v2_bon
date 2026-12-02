@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -85,7 +86,7 @@ class _ExpirationDateDialogState extends State<ExpirationDateDialog> {
       success = await controller.createExpirationDate(
         produitId: widget.produitId,
         datePeremption: _selectedDate!,
-        quantite: int.parse(_quantiteController.text),
+        quantite: (QuantityUtils.parse(_quantiteController.text) ?? 0),
         numeroLot: _numeroLotController.text.isEmpty ? null : _numeroLotController.text,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
       );
@@ -93,7 +94,7 @@ class _ExpirationDateDialogState extends State<ExpirationDateDialog> {
       success = await controller.updateExpirationDate(
         widget.expirationDate!.id,
         datePeremption: _selectedDate,
-        quantite: int.parse(_quantiteController.text),
+        quantite: (QuantityUtils.parse(_quantiteController.text) ?? 0),
         numeroLot: _numeroLotController.text.isEmpty ? null : _numeroLotController.text,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
       );
@@ -152,13 +153,13 @@ class _ExpirationDateDialogState extends State<ExpirationDateDialog> {
                   suffixText: 'procurement_units'.tr,
                   border: OutlineInputBorder(),
                 ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                keyboardType: QuantityUtils.keyboardType(),
+ inputFormatters: QuantityUtils.inputFormatters(),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'procurement_quantity_required'.tr;
                   }
-                  final qty = int.tryParse(value);
+                  final qty = QuantityUtils.parse(value);
                   if (qty == null || qty <= 0) {
                     return 'expiration_dialog_quantity_invalid'.tr;
                   }

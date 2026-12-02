@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:get/get.dart';
 import '../utils/currency_formatter.dart';
 import '../../company_settings/models/company_profile.dart';
@@ -154,7 +155,7 @@ class SalesByCategory {
 /// Produit le plus vendu
 class TopProduct {
   final String productName;
-  final int quantitySold;
+  final double quantitySold;
   final double revenue;
 
   TopProduct({
@@ -168,7 +169,7 @@ class TopProduct {
   factory TopProduct.fromJson(Map<String, dynamic> json) {
     return TopProduct(
       productName: json['productName'] ?? '',
-      quantitySold: json['quantitySold'] ?? 0,
+      quantitySold: QuantityUtils.fromJson(json['quantitySold']),
       revenue: (json['revenue'] ?? 0.0).toDouble(),
     );
   }

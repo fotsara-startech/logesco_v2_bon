@@ -1,4 +1,5 @@
-﻿import 'dart:async';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'dart:async';
 import 'package:get/get.dart';
 import '../models/stock_model.dart';
 import '../services/inventory_service.dart';
@@ -264,7 +265,7 @@ class InventoryController extends GetxController with SubscriptionVerificationMi
   /// Ajuste le stock d'un produit
   Future<bool> adjustStock({
     required int produitId,
-    required int changementQuantite,
+    required double changementQuantite,
     String? notes,
   }) async {
     // Vérifier l'abonnement avant d'ajuster le stock

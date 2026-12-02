@@ -1,6 +1,7 @@
 /// Dialog pour la réception d'une commande d'approvisionnement
 library;
 
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
@@ -34,7 +35,7 @@ class _ReceiveCommandeDialogState extends State<ReceiveCommandeDialog> {
     // Initialiser les contrôleurs avec les quantités restantes
     for (final detail in widget.commande.details) {
       _quantityControllers[detail.id] = TextEditingController(
-        text: detail.quantiteRestante.toString(),
+        text: formatQty(detail.quantiteRestante),
       );
     }
   }
@@ -176,15 +177,15 @@ class _ReceiveCommandeDialogState extends State<ReceiveCommandeDialog> {
                                       spacing: 12,
                                       children: [
                                         Text(
-                                          'procurement_commande_2'.trParams({'quantiteCommandee': '${detail.quantiteCommandee}'}),
+                                          'procurement_commande_2'.trParams({'quantiteCommandee': formatQty(detail.quantiteCommandee)}),
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                         Text(
-                                          'procurement_deja_recu'.trParams({'quantiteRecue': '${detail.quantiteRecue}'}),
+                                          'procurement_deja_recu'.trParams({'quantiteRecue': formatQty(detail.quantiteRecue)}),
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                         Text(
-                                          '${'lbl_remaining'.tr}: ${detail.quantiteRestante}',
+                                          '${'lbl_remaining'.tr}: ${formatQty(detail.quantiteRestante)}',
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
@@ -212,17 +213,18 @@ class _ReceiveCommandeDialogState extends State<ReceiveCommandeDialog> {
                                       vertical: 10,
                                     ),
                                   ),
-                                  keyboardType: TextInputType.number,
+                                  keyboardType: QuantityUtils.keyboardType(),
+                                  inputFormatters: QuantityUtils.inputFormatters(),
                                   validator: (value) {
                                     if (value == null || value.isEmpty) {
                                       return 'Requis';
                                     }
-                                    final quantity = int.tryParse(value);
+                                    final quantity = QuantityUtils.parse(value);
                                     if (quantity == null || quantity < 0) {
                                       return 'plain_invalid_number'.tr;
                                     }
                                     if (quantity > detail.quantiteRestante) {
-                                      return 'Max: ${detail.quantiteRestante}';
+                                      return 'Max: ${formatQty(detail.quantiteRestante)}';
                                     }
                                     return null;
                                   },
@@ -327,7 +329,7 @@ class _ReceiveCommandeDialogState extends State<ReceiveCommandeDialog> {
       final controller = _quantityControllers[detail.id];
       if (controller == null) continue;
 
-      final quantiteRecue = int.tryParse(controller.text) ?? 0;
+      final quantiteRecue = QuantityUtils.parse(controller.text) ?? 0;
       if (quantiteRecue > 0) {
         details.add({
           'detailId': detail.id,

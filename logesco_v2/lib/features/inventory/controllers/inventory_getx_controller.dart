@@ -1,4 +1,5 @@
-﻿import 'dart:async';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'dart:async';
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
 import 'package:logesco_v2/core/utils/friendly_error.dart';
@@ -481,7 +482,7 @@ class InventoryGetxController extends GetxController {
   Future<bool> createStockMovement({
     required int productId,
     required String typeMouvement,
-    required int quantite,
+    required double quantite,
     required String motif,
     String? notes,
   }) async {
@@ -490,7 +491,7 @@ class InventoryGetxController extends GetxController {
 
       // Mapper les types de mouvement frontend vers backend
       String backendType;
-      int changement;
+      double changement;
 
       switch (typeMouvement) {
         case 'entree':

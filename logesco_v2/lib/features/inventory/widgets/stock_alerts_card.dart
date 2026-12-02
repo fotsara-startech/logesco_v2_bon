@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/stock_model.dart';
 
@@ -99,7 +100,7 @@ class StockAlertItem extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'inventory_stock_actuel_2'.trParams({'quantiteDisponible': '${stock.quantiteDisponible}'}),
+                  'inventory_stock_actuel_2'.trParams({'quantiteDisponible': formatQty(stock.quantiteDisponible)}),
                   style: TextStyle(
                     color: Colors.grey[600],
                     fontSize: 12,

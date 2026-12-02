@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../products/models/product.dart';
@@ -31,7 +32,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
   @override
   void initState() {
     super.initState();
-    _quantityController.text = widget.detail.quantite.toString();
+    _quantityController.text = formatQty(widget.detail.quantite);
     if (_controller.productsForSale.isEmpty) {
       _controller.loadProductsForSale().then((_) {
         if (mounted) setState(() {});
@@ -47,14 +48,14 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
     super.dispose();
   }
 
-  int get _quantity => int.tryParse(_quantityController.text.trim()) ?? 0;
+  double get _quantity => QuantityUtils.parse(_quantityController.text) ?? 0;
   double get _paid => double.tryParse(_paidController.text.trim().replaceAll(',', '.')) ?? 0;
 
   /// Écart TTC estimé : le total suit le sous-total (la remise et la TVA
   /// globales sont réparties au prorata, comme côté serveur).
   double get _ecart {
     final product = _selected;
-    if (product == null || _quantity < 1) return 0;
+    if (product == null || _quantity <= 0) return 0;
     final oldSub = widget.sale.sousTotal;
     final newSub = (oldSub - widget.detail.montantLigne + _quantity * product.prixUnitaire).clamp(0.0, double.infinity);
     final ratio = oldSub > 0 ? newSub / oldSub : 1.0;
@@ -65,7 +66,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
   bool get _needsFullPayment => _supplement > 0 && widget.sale.client == null;
 
   bool get _canSubmit {
-    if (_selected == null || _quantity < 1 || _submitting) return false;
+    if (_selected == null || _quantity <= 0 || _submitting) return false;
     if (_paid > _supplement + 0.005) return false;
     if (_needsFullPayment && _paid < _supplement - 0.005) return false;
     return true;
@@ -101,7 +102,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
   }
 
   String _lineLabel(SaleDetail d) =>
-      '${d.quantite} x ${d.produit?.nom ?? 'sales_product_fallback'.trParams({'id': '${d.produitId}'})}';
+      '${formatQty(d.quantite)} x ${d.produit?.nom ?? 'sales_product_fallback'.trParams({'id': '${d.produitId}'})}';
 
   Widget _orderCard({
     required String title,
@@ -182,7 +183,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
           lines: [
             for (final d in actifs)
               if (d.id != widget.detail.id) _orderLine(_lineLabel(d), d.montantLigne),
-            _orderLine('$_quantity x ${product.nom}', nouvelleLigne, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800)),
+            _orderLine('${formatQty(_quantity)} x ${product.nom}', nouvelleLigne, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800)),
           ],
         ),
       ],
@@ -206,7 +207,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
               Text(
                 'sales_replace_item_current'.trParams({
                   'product': oldName,
-                  'quantity': widget.detail.quantite.toString(),
+                  'quantity': formatQty(widget.detail.quantite),
                   'amount': widget.detail.montantLigne.toStringAsFixed(0),
                 }),
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -233,7 +234,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
                       dense: true,
                       selected: _selected?.id == p.id,
                       title: Text(p.nom),
-                      subtitle: Text(stock == null ? p.reference : '${p.reference} • ${'sales_available_stock_count'.trParams({'count': '$stock'})}'),
+                      subtitle: Text(stock == null ? p.reference : '${p.reference} • ${'sales_available_stock_count'.trParams({'count': formatQty(stock)})}'),
                       trailing: Text('${p.prixUnitaire.toStringAsFixed(0)} FCFA'),
                       onTap: () => setState(() => _selected = p),
                     );
@@ -243,11 +244,12 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _quantityController,
-                keyboardType: TextInputType.number,
+                keyboardType: QuantityUtils.keyboardType(),
+                inputFormatters: QuantityUtils.inputFormatters(),
                 decoration: InputDecoration(labelText: 'sales_replace_item_quantity'.tr, border: const OutlineInputBorder(), isDense: true),
                 onChanged: (_) => setState(() {}),
               ),
-              if (_selected != null && _quantity >= 1) ...[
+              if (_selected != null && _quantity > 0) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(8),
@@ -265,7 +267,7 @@ class _ReplaceItemDialogState extends State<ReplaceItemDialog> {
                   ),
                 ),
               ],
-              if (_selected != null && _quantity >= 1) ...[
+              if (_selected != null && _quantity > 0) ...[
                 const SizedBox(height: 12),
                 _buildOrderSummary(),
               ],

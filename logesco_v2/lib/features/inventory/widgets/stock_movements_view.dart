@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../../core/utils/quantity_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/inventory_controller.dart';
 import '../models/stock_model.dart';
@@ -235,7 +236,7 @@ class StockMovementItem extends StatelessWidget {
                 ),
               ),
               child: Text(
-                '${isPositive ? '+' : ''}${movement.changementQuantite}',
+                '${isPositive ? '+' : ''}${formatQty(movement.changementQuantite)}',
                 style: TextStyle(
                   color: isPositive ? Colors.green : Colors.red,
                   fontWeight: FontWeight.bold,

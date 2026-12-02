@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'discount_report.g.dart';
@@ -162,7 +163,7 @@ class CustomerInfo {
 class DiscountDetail {
   final int id;
   final ProductInfo produit;
-  final int quantite;
+  final double quantite;
   final double prixAffiche;
   final double remiseAppliquee;
   final String? justificationRemise;
@@ -185,7 +186,7 @@ class DiscountDetail {
     return DiscountDetail(
       id: json['id'] as int? ?? 0,
       produit: ProductInfo.fromJson(json['produit'] as Map<String, dynamic>? ?? {}),
-      quantite: json['quantite'] as int? ?? 0,
+      quantite: QuantityUtils.fromJson(json['quantite']),
       prixAffiche: (json['prixAffiche'] as num?)?.toDouble() ?? 0.0,
       remiseAppliquee: (json['remiseAppliquee'] as num?)?.toDouble() ?? 0.0,
       justificationRemise: json['justificationRemise'] as String?,

@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -245,7 +246,7 @@ class _ExpirationDatesListWidgetState extends State<ExpirationDatesListWidget> {
                       Icon(Icons.inventory_2, size: 14, color: Colors.grey.shade600),
                       const SizedBox(width: 4),
                       Text(
-                        'products_unites'.trParams({'quantite': '${date.quantite}'}),
+                        'products_unites'.trParams({'quantite': formatQty(date.quantite)}),
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                       ),
                       if (date.numeroLot != null) ...[

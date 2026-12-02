@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
@@ -318,7 +319,7 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
       // Afficher quelques exemples
       print('📦 Exemples de stocks:');
       _productStocks.entries.take(5).forEach((entry) {
-        print('   - Produit ${entry.key}: ${entry.value.quantiteDisponible} unités');
+        print('   - Produit ${entry.key}: ${formatQty(entry.value.quantiteDisponible)} unités');
       });
     }
   }
@@ -336,12 +337,12 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
 
     print('\n📦 Liste des stocks:');
     _productStocks.forEach((produitId, stock) {
-      print('Produit $produitId: ${stock.quantiteDisponible} disponible, ${stock.quantiteReservee} réservé');
+      print('Produit $produitId: ${formatQty(stock.quantiteDisponible)} disponible, ${formatQty(stock.quantiteReservee)} réservé');
     });
 
     print('\n📊 Statistiques:');
-    final totalDisponible = _productStocks.values.fold(0, (sum, stock) => sum + stock.quantiteDisponible);
-    final totalReserve = _productStocks.values.fold(0, (sum, stock) => sum + stock.quantiteReservee);
+    final totalDisponible = _productStocks.values.fold(0.0, (sum, stock) => sum + stock.quantiteDisponible);
+    final totalReserve = _productStocks.values.fold(0.0, (sum, stock) => sum + stock.quantiteReservee);
     print('Total disponible: $totalDisponible');
     print('Total réservé: $totalReserve');
   }
@@ -374,17 +375,17 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
   }
 
   // Méthode pour vérifier le stock réel d'un produit avant la vente
-  Future<bool> verifyRealStock(int productId, int requestedQuantity) async {
+  Future<bool> verifyRealStock(int productId, double requestedQuantity) async {
     try {
       final response = await _inventoryService.getProductStock(productId);
       if (response.success && response.data != null) {
         final realStock = response.data!;
 
-        if (realStock.quantiteDisponible < requestedQuantity) {
+        if (realStock.quantiteDisponible + 1e-9 < requestedQuantity) {
           SnackbarUtils.showError('sales_stock_check_mismatch'.trParams({
-            'displayed': '${getRawStockQuantity(productId)}',
-            'real': '${realStock.quantiteDisponible}',
-            'requested': '$requestedQuantity',
+            'displayed': formatQty(getRawStockQuantity(productId)),
+            'real': formatQty(realStock.quantiteDisponible),
+            'requested': formatQty(requestedQuantity),
           }));
           return false;
         }
@@ -626,7 +627,7 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
         if (response.success && response.data != null) {
           for (final stock in response.data!) {
             _productStocks[stock.produitId] = stock;
-            print('Stock chargé - Produit ${stock.produitId}: ${stock.quantiteDisponible}');
+            print('Stock chargé - Produit ${stock.produitId}: ${formatQty(stock.quantiteDisponible)}');
           }
 
           // Vérifier s'il y a plus de données
@@ -777,44 +778,44 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
     return _productStocks[productId];
   }
 
-  int getAvailableQuantity(int productId) {
+  double getAvailableQuantity(int productId) {
     final stock = getProductStock(productId);
     final stockQuantity = stock?.quantiteDisponible ?? 0;
 
     // Soustraire la quantité déjà dans le panier
-    final cartQuantity = _cartItems.where((item) => item.productId == productId).fold(0, (sum, item) => sum + item.quantity);
+    final cartQuantity = _cartItems.where((item) => item.productId == productId).fold(0.0, (sum, item) => sum + item.quantity);
 
-    final availableQuantity = stockQuantity - cartQuantity;
+    final availableQuantity = QuantityUtils.round(stockQuantity - cartQuantity);
 
     return availableQuantity > 0 ? availableQuantity : 0;
   }
 
   // Méthode pour obtenir la quantité en stock brute (sans tenir compte du panier)
-  int getRawStockQuantity(int productId) {
+  double getRawStockQuantity(int productId) {
     final stock = getProductStock(productId);
     return stock?.quantiteDisponible ?? 0;
   }
 
-  bool isQuantityAvailable(int productId, int requestedQuantity) {
+  bool isQuantityAvailable(int productId, double requestedQuantity) {
     // Pour les services, toujours disponible
     final stock = getProductStock(productId);
     if (stock == null) return true; // Probablement un service
 
-    return stock.quantiteDisponible >= requestedQuantity;
+    return stock.quantiteDisponible + 1e-9 >= requestedQuantity;
   }
 
   // Gestion du panier
-  Future<void> addToCart(Product product, {int quantity = 1}) async {
+  Future<void> addToCart(Product product, {double quantity = 1}) async {
     // Vérifier le stock pour les produits physiques
     if (!product.estService) {
-      final existingQuantity = _cartItems.where((item) => item.productId == product.id).fold(0, (sum, item) => sum + item.quantity);
+      final existingQuantity = _cartItems.where((item) => item.productId == product.id).fold(0.0, (sum, item) => sum + item.quantity);
 
-      final totalRequestedQuantity = existingQuantity + quantity;
+      final totalRequestedQuantity = QuantityUtils.round(existingQuantity + quantity);
 
       // Vérifier d'abord avec les données locales
       if (!isQuantityAvailable(product.id, totalRequestedQuantity)) {
         final availableQuantity = getAvailableQuantity(product.id);
-        SnackbarUtils.showError('sales_stock_insufficient_local'.trParams({'available': '$availableQuantity', 'requested': '$totalRequestedQuantity'}));
+        SnackbarUtils.showError('sales_stock_insufficient_local'.trParams({'available': formatQty(availableQuantity), 'requested': formatQty(totalRequestedQuantity)}));
         return;
       }
 
@@ -828,7 +829,7 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
     final existingIndex = _cartItems.indexWhere((item) => item.productId == product.id);
 
     if (existingIndex >= 0) {
-      _cartItems[existingIndex].quantity += quantity;
+      _cartItems[existingIndex].quantity = QuantityUtils.round(_cartItems[existingIndex].quantity + quantity);
       _cartItems.refresh();
     } else {
       _cartItems.add(CartItem(
@@ -844,7 +845,7 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
     }
   }
 
-  void updateCartItemQuantity(int productId, int quantity) {
+  void updateCartItemQuantity(int productId, double quantity) {
     final index = _cartItems.indexWhere((item) => item.productId == productId);
     if (index >= 0) {
       if (quantity <= 0) {
@@ -854,11 +855,11 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
         final stock = getProductStock(productId);
         if (stock != null && !isQuantityAvailable(productId, quantity)) {
           final availableQuantity = getAvailableQuantity(productId);
-          SnackbarUtils.showError('sales_stock_insufficient_detail'.trParams({'available': '$availableQuantity', 'requested': '$quantity'}));
+          SnackbarUtils.showError('sales_stock_insufficient_detail'.trParams({'available': formatQty(availableQuantity), 'requested': formatQty(quantity)}));
           return;
         }
 
-        _cartItems[index].quantity = quantity;
+        _cartItems[index].quantity = QuantityUtils.round(quantity);
         _cartItems.refresh();
       }
     }
@@ -1636,7 +1637,7 @@ class SalesController extends GetxController with SubscriptionVerificationMixin 
     int saleId, {
     required int detailId,
     required int produitId,
-    required int quantite,
+    required double quantite,
     double montantVerse = 0,
   }) async {
     final canReplace = await verifySubscriptionForWrite(actionName: 'sales_remplacer_article_vente'.tr);

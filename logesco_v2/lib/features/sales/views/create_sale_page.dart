@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -301,9 +302,9 @@ class _CreateSalePageState extends State<CreateSalePage> {
                             const SizedBox(height: 8),
                             Row(children: [
                               IconButton(
-                                  onPressed: item.quantity > 1 ? () => controller.updateCartItemQuantity(item.productId, item.quantity - 1) : null, icon: const Icon(Icons.remove), iconSize: 20),
-                              SizedBox(width: 50, child: Text('${item.quantity}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                              IconButton(onPressed: () => controller.updateCartItemQuantity(item.productId, item.quantity + 1), icon: const Icon(Icons.add), iconSize: 20),
+                                  onPressed: item.quantity > 1 ? () => controller.updateCartItemQuantity(item.productId, QuantityUtils.round(item.quantity - 1)) : null, icon: const Icon(Icons.remove), iconSize: 20),
+                              SizedBox(width: 50, child: Text(formatQty(item.quantity), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                              IconButton(onPressed: () => controller.updateCartItemQuantity(item.productId, QuantityUtils.round(item.quantity + 1)), icon: const Icon(Icons.add), iconSize: 20),
                               const SizedBox(width: 8),
                               Expanded(
                                   child: TextFormField(

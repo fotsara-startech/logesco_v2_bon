@@ -1,3 +1,4 @@
+import '../../../core/utils/quantity_utils.dart';
 /// Modèle pour un transfert de stock entre boutiques
 class StockTransfert {
   final int id;
@@ -5,7 +6,7 @@ class StockTransfert {
   final int sourceBoutiqueId;
   final int destBoutiqueId;
   final int produitId;
-  final int quantite;
+  final double quantite;
   final String? notes;
   final int utilisateurId;
   final DateTime dateTransfert;
@@ -37,7 +38,7 @@ class StockTransfert {
       sourceBoutiqueId: json['sourceBoutiqueId'] as int? ?? json['source_boutique_id'] as int? ?? 0,
       destBoutiqueId: json['destBoutiqueId'] as int? ?? json['dest_boutique_id'] as int? ?? 0,
       produitId: json['produitId'] as int? ?? json['produit_id'] as int? ?? 0,
-      quantite: json['quantite'] as int? ?? 0,
+      quantite: QuantityUtils.fromJson(json['quantite']),
       notes: json['notes'] as String?,
       utilisateurId: json['utilisateurId'] as int? ?? json['utilisateur_id'] as int? ?? 0,
       dateTransfert: DateTime.tryParse(json['dateTransfert'] as String? ?? json['date_transfert'] as String? ?? '')?.toLocal() ?? DateTime.now(),
