@@ -31,9 +31,8 @@ test('9 commandes d\'approvisionnement créées le même jour sur A et B : numé
   t.diagnostic(`numéros : A=${na} B=${nb} (HTTP ${ra.statut}/${rb.statut})`);
   assert.ok([200, 201].includes(ra.statut) && [200, 201].includes(rb.statut), `création refusée : ${JSON.stringify(ra.corps).slice(0, 200)} / ${JSON.stringify(rb.corps).slice(0, 200)}`);
 
-  await t.test('les deux postes produisent des numéros de commande différents', {
-    todo: 'DÉFAUT CONNU : routes/procurement.js generateNumeroCommande() (CMDaaaammjjNNN) n\'ajoute pas installation.documentSuffix() : deux postes donnent le même numéro le même jour',
-  }, () => {
+  // generateNumeroCommande() ajoute le suffixe de poste (installation.documentSuffix()) : numéros distincts entre postes
+  await t.test('les deux postes produisent des numéros de commande différents', () => {
     assert.notStrictEqual(na, nb, `numéro identique sur A et B : ${na}`);
   });
 
