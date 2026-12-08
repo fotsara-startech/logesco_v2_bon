@@ -72,6 +72,8 @@ const { createProformaRouter } = require('./routes/proformas');
 const { createBoutiquesRouter } = require('./routes/boutiques');
 const { createSyncRouter } = require('./routes/sync');
 const { createDecisionsRouter } = require('./routes/decisions');
+const { createBackupRouter } = require('./routes/backups');
+const { BackupService } = require('./services/backup-service');
 
 const { assurerCategoriesParDefaut } = require('./utils/default-categories');
 /**
@@ -620,6 +622,9 @@ class LogescoServer {
       await this.listen();
       console.log('🚀 Serveur LOGESCO API démarré avec succès');
 
+      // Sauvegarde automatique quotidienne (base SQLite locale uniquement ; sans effet sur une base cloud)
+      this.backupService?.demarrerPlanification();
+
       // ── Initialisation différée du sync (pull delta, replay) ─────────────
       setImmediate(async () => {
         try {
@@ -886,6 +891,14 @@ class LogescoServer {
       syncService: this.syncService
     }));
 
+    // Sauvegardes de la base de données (automatique quotidienne + manuelle) dans Documents\LOGESCO\Sauvegardes
+    this.backupService = new BackupService({ prisma: this.models.prisma });
+    this.app.use(`/api/${apiVersion}/backups`, createBackupRouter({
+      prisma: this.models.prisma,
+      authService: this.authService,
+      backupService: this.backupService
+    }));
+
     // Routes pour les licences
     this.app.use(`/api/${apiVersion}/licenses`, licensesRouter);
 
@@ -1010,6 +1023,7 @@ class LogescoServer {
    */
   async stop() {
     try {
+      this.backupService?.arreter();
       if (this.server) {
         await new Promise((resolve) => {
           this.server.close(resolve);

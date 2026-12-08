@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// Gère le cycle de vie du backend Node.js embarqué.
 ///
@@ -156,7 +157,7 @@ class BackendService {
       return false;
     }
 
-    _ensureEnvFile();
+    await _ensureEnvFile();
     _start(); // non-awaité → l'app attend via waitUntilReady
     return true;
   }
@@ -171,7 +172,7 @@ class BackendService {
       await Process.run('taskkill', ['/F', '/IM', 'node.exe'], runInShell: true);
     } catch (_) {}
     await Future.delayed(const Duration(milliseconds: 500));
-    _ensureEnvFile();
+    await _ensureEnvFile();
     final ok = await _start();
     if (ok) {
       _startWatchdog();
@@ -264,7 +265,19 @@ class BackendService {
 
   // ═══ Privé ═════════════════════════════════════════════════════════════════
 
-  void _ensureEnvFile() {
+  /// Dossier des sauvegardes automatiques : Documents\LOGESCO\Sauvegardes. Le dossier Documents est demandé à Windows
+  /// (il peut être redirigé, par exemple vers OneDrive) ; null si indisponible : le serveur prend alors son défaut.
+  Future<String?> _dossierSauvegardes() async {
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      return p.join(documents.path, 'LOGESCO', 'Sauvegardes');
+    } catch (e) {
+      debugPrint('⚠️ Dossier Documents introuvable ($e) : le serveur utilisera son dossier par défaut');
+      return null;
+    }
+  }
+
+  Future<void> _ensureEnvFile() async {
     final envFile = File(p.join(_backendDir, '.env'));
     final dbDir = Directory(p.join(_backendDir, 'database'));
     final dbPath = p.join(_backendDir, 'database', 'logesco.db').replaceAll('\\', '/');
@@ -333,6 +346,9 @@ class BackendService {
       existing['CORS_ORIGIN'] = existing['CORS_ORIGIN'] ?? '*';
       existing['LOG_LEVEL'] = existing['LOG_LEVEL'] ?? 'info';
       existing['LOGESCO_DATA_DIR'] = _backendDir;
+      // Toujours à jour : suit le dossier Documents réel de l'utilisateur connecté
+      final sauvegardes = await _dossierSauvegardes();
+      if (sauvegardes != null) existing['LOGESCO_BACKUP_DIR'] = sauvegardes;
       // Généré une seule fois : le régénérer à chaque restart déconnecterait
       // silencieusement tous les utilisateurs en cours de session.
       existing['JWT_SECRET'] ??= 'logesco-secret-${DateTime.now().millisecondsSinceEpoch}';

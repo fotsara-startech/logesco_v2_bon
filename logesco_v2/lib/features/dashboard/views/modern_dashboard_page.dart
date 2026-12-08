@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../../backup/views/backup_page.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../accounts/controllers/account_controller.dart';
@@ -247,6 +248,9 @@ class _ModernDashboardPageState extends State<ModernDashboardPage> {
                     // client 100 % local : c'est ce qui lui permet d'activer le cloud sans modifier le .env à la main.
                     if (CloudConfigPage.disponible)
                       _buildMenuItem(Icons.cloud_sync_outlined, 'plain_cloud_connection_neon'.tr, Colors.cyan, () => Get.to(() => const CloudConfigPage())),
+                    // Sauvegardes de la base de données : administrateur, sur le poste qui héberge le serveur
+                    if (BackupPage.disponible)
+                      _buildMenuItem(Icons.backup_outlined, 'menu_backup'.tr, Colors.lightGreen, () => Get.to(() => const BackupPage())),
                     _buildMenuItem(Icons.card_membership, 'menu_subscription'.tr, Colors.deepOrange, () {
                       Get.to(() => const SubscriptionStatusPage());
                     }),
