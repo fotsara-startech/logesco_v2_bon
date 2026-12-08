@@ -108,6 +108,23 @@ class ExpenseCategoryController extends GetxController {
     }
   }
 
+  /// Fusionne une catégorie dans une autre (ses mouvements passent dans la cible, elle est désactivée)
+  Future<bool> mergeCategory(int sourceId, int targetId, String targetName) async {
+    try {
+      final response = await _service.mergeExpenseCategory(sourceId, targetId);
+      if (response.success) {
+        await loadCategories();
+        _showSuccess('expenses_category_merge_success'.trParams({'count': '${response.data ?? 0}', 'target': targetName}));
+        return true;
+      }
+      _showError('expenses_category_merge_error'.tr, response.message);
+      return false;
+    } catch (e) {
+      _showError('expenses_category_merge_error'.tr, e.toString());
+      return false;
+    }
+  }
+
   /// Supprime une catégorie
   Future<bool> deleteCategory(int id) async {
     try {

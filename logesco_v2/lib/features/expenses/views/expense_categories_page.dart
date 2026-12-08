@@ -154,17 +154,23 @@ class ExpenseCategoriesPage extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          'expenses_category_system_name'.trParams({'name': category.nom}),
+          category.isDefault ? 'expenses_category_system_protected'.trParams({'name': category.nom}) : 'expenses_category_system_name'.trParams({'name': category.nom}),
           style: TextStyle(
             fontSize: 12,
             color: Colors.grey.shade600,
           ),
         ),
-        trailing: PopupMenuButton<String>(
+        // Catégorie système : ni modifiée, ni fusionnée, ni supprimée (l'application s'appuie sur son nom technique)
+        trailing: category.isDefault
+            ? Tooltip(message: 'expenses_category_system_tooltip'.tr, child: Icon(Icons.lock_outline, color: Colors.grey.shade500))
+            : PopupMenuButton<String>(
           onSelected: (value) {
             switch (value) {
               case 'edit':
                 _showEditDialog(category, controller);
+                break;
+              case 'merge':
+                _showMergeDialog(category, controller);
                 break;
               case 'delete':
                 _showDeleteDialog(category, controller);
@@ -177,6 +183,14 @@ class ExpenseCategoriesPage extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.edit),
                 title: Text('edit'.tr),
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            PopupMenuItem(
+              value: 'merge',
+              child: ListTile(
+                leading: const Icon(Icons.call_merge),
+                title: Text('expenses_category_merge'.tr),
                 contentPadding: EdgeInsets.zero,
               ),
             ),
@@ -245,6 +259,68 @@ class ExpenseCategoriesPage extends StatelessWidget {
             child: Text('edit'.tr),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Texte sans accents ni ponctuation, pour reconnaître une catégorie « paiement fournisseur » écrite à la main
+  String _normaliser(String s) => s.toLowerCase().replaceAll(RegExp(r'[éèêë]'), 'e').replaceAll(RegExp(r'[àâä]'), 'a').replaceAll(RegExp(r'[^a-z ]'), ' ');
+
+  void _showMergeDialog(ExpenseCategory category, ExpenseCategoryController controller) {
+    // Cibles possibles : les autres catégories actives
+    final cibles = controller.categories.where((c) => c.id != category.id && c.isActive).toList();
+    if (cibles.isEmpty) return;
+
+    // Une catégorie qui ressemble à « paiement fournisseur » est proposée vers la catégorie système du même nom
+    final texte = _normaliser('${category.nom} ${category.displayName}');
+    final ressembleAuReglement = texte.contains('fournisseur') && (texte.contains('paiement') || texte.contains('reglement'));
+    ExpenseCategory? choisie;
+    if (ressembleAuReglement) {
+      for (final c in cibles) {
+        if (c.nom == 'paiement_fournisseur') choisie = c;
+      }
+    }
+
+    Get.dialog(
+      StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('expenses_category_merge_title'.trParams({'name': category.displayName})),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('expenses_category_merge_info'.trParams({'name': category.displayName})),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<ExpenseCategory>(
+                  value: choisie,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: 'expenses_category_merge_target'.tr, border: const OutlineInputBorder()),
+                  items: cibles.map((c) => DropdownMenuItem(value: c, child: Text(c.displayName))).toList(),
+                  onChanged: (c) => setState(() => choisie = c),
+                ),
+                if (choisie?.nom == 'paiement_fournisseur') ...[
+                  const SizedBox(height: 10),
+                  Text('expenses_category_merge_supplier_hint'.tr, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Get.back(), child: Text('cancel'.tr)),
+            ElevatedButton(
+              onPressed: choisie == null
+                  ? null
+                  : () async {
+                      final cible = choisie!;
+                      final ok = await controller.mergeCategory(category.id, cible.id, cible.displayName);
+                      if (ok) Get.back();
+                    },
+              child: Text('expenses_category_merge_confirm'.tr),
+            ),
+          ],
+        ),
       ),
     );
   }

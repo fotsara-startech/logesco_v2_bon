@@ -47,7 +47,7 @@
       ["taxe", "64"],
       ["cnps", "664"]
     ],
-    "parCategorie": {}
+    "parCategorie": { "paiement_fournisseur": "401" }
   },
   "caisseManuelle": {
     "_commentaire": "Entrées et sorties de caisse saisies à la main, sans nature connue : elles vont en compte d'attente (à justifier par une écriture d'opérations diverses) sauf mot-clé reconnu dans le libellé.",

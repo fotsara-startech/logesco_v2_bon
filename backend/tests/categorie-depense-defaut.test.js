@@ -47,8 +47,8 @@ test('une installation qui a ses propres catégories ne reçoit pas « Dépenses
   assert.deepStrictEqual(prisma.table.map((c) => c.nom).sort(), ['loyer', 'paiement_fournisseur']);
 });
 
-test('une catégorie « Paiement Fournisseur » existante (créée par un règlement) n\'est pas dupliquée', async () => {
-  const prisma = fauxPrisma([{ id: 3, nom: 'paiement_fournisseur', displayName: 'Paiement Fournisseur', isDefault: false }]);
+test('une catégorie « Paiement Fournisseur » système existante n\'est pas dupliquée', async () => {
+  const prisma = fauxPrisma([{ id: 3, nom: 'paiement_fournisseur', displayName: 'Paiement Fournisseur', isDefault: true }]);
   assert.deepStrictEqual(await assurerCategoriesParDefaut(prisma), { depenseGenerale: false, paiementFournisseur: false });
   assert.strictEqual(prisma.table.length, 1);
 });
@@ -60,4 +60,13 @@ test('les définitions sont des catégories par défaut, actives, avec un nom te
     assert.match(c.nom, /^[a-z_]+$/);
   }
   assert.strictEqual(CATEGORIE_PAIEMENT_FOURNISSEUR.nom, 'paiement_fournisseur');
+});
+
+test('une catégorie « paiement_fournisseur » créée par un règlement (non protégée) est adoptée comme catégorie système', async () => {
+  const prisma = fauxPrisma([{ id: 3, nom: 'paiement_fournisseur', displayName: 'Paiement Fournisseur', isDefault: false }]);
+  prisma.movementCategory.update = async ({ where, data }) => Object.assign(prisma.table.find((c) => c.id === where.id), data);
+  const r = await assurerCategoriesParDefaut(prisma);
+  assert.strictEqual(r.paiementFournisseurAdoptee, true);
+  assert.strictEqual(prisma.table[0].isDefault, true);
+  assert.strictEqual(prisma.table.length, 1);
 });

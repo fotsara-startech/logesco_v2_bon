@@ -5504,5 +5504,16 @@ const Map<String, String> esTranslations = {
   'backup_error_create': 'La copia ha fallado',
   'backup_error_timeout': 'El servidor LOGESCO tarda demasiado en responder. Inténtelo de nuevo en un momento.',
   'backup_error_unreachable': 'No se puede contactar con el servidor LOGESCO de este equipo. Compruebe que LOGESCO está iniciado.',
+  // ── fusion des categories de depenses ──
+  'expenses_category_system_protected': 'Categoría del sistema: @name',
+  'expenses_category_system_tooltip': 'Categoría del sistema: no se puede modificar ni eliminar',
+  'expenses_category_merge': 'Fusionar en otra categoría',
+  'expenses_category_merge_title': 'Fusionar «@name»',
+  'expenses_category_merge_info': 'Todos los movimientos de «@name» se moverán a la categoría elegida y luego «@name» se desactivará. Esta operación no se puede deshacer.',
+  'expenses_category_merge_target': 'Categoría de destino',
+  'expenses_category_merge_supplier_hint': 'Los pagos a proveedores no son gastos: una vez movidos a «Pago a proveedor», ya no reducen el beneficio (el costo de las mercancías vendidas ya lo hace).',
+  'expenses_category_merge_confirm': 'Fusionar',
+  'expenses_category_merge_success': '@count movimiento(s) movido(s) a «@target»',
+  'expenses_category_merge_error': 'No se pudo fusionar',
 };
 // };

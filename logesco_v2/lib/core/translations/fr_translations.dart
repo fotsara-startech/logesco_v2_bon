@@ -5561,4 +5561,15 @@ Map<String, String> frTranslations = {
   'backup_error_create': 'La sauvegarde a échoué',
   'backup_error_timeout': 'Le serveur LOGESCO met trop de temps à répondre. Réessayez dans un instant.',
   'backup_error_unreachable': 'Impossible de joindre le serveur LOGESCO de cet ordinateur. Vérifiez que LOGESCO est bien démarré.',
+  // ── fusion des categories de depenses ──
+  'expenses_category_system_protected': 'Catégorie système : @name',
+  'expenses_category_system_tooltip': 'Catégorie système : non modifiable et non supprimable',
+  'expenses_category_merge': 'Fusionner dans une autre catégorie',
+  'expenses_category_merge_title': 'Fusionner « @name »',
+  'expenses_category_merge_info': 'Tous les mouvements de « @name » seront déplacés vers la catégorie choisie, puis « @name » sera désactivée. Cette opération ne peut pas être annulée.',
+  'expenses_category_merge_target': 'Catégorie de destination',
+  'expenses_category_merge_supplier_hint': 'Les règlements fournisseurs ne sont pas des charges : une fois déplacés dans « Paiement Fournisseur », ils ne réduisent plus le bénéfice (le coût des marchandises vendues le fait déjà).',
+  'expenses_category_merge_confirm': 'Fusionner',
+  'expenses_category_merge_success': '@count mouvement(s) déplacé(s) vers « @target »',
+  'expenses_category_merge_error': 'Fusion impossible',
 };

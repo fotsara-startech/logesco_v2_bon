@@ -36,7 +36,7 @@ const CATEGORIE_PAIEMENT_FOURNISSEUR = {
  * Sans effet quand tout existe déjà.
  *
  * @param {import('@prisma/client').PrismaClient} prisma
- * @returns {Promise<{depenseGenerale: boolean, paiementFournisseur: boolean}>} ce qui vient d'être créé
+ * @returns {Promise<{depenseGenerale: boolean, paiementFournisseur: boolean, paiementFournisseurAdoptee?: boolean}>} ce qui vient d'être créé
  */
 async function assurerCategoriesParDefaut(prisma) {
   const resultat = { depenseGenerale: false, paiementFournisseur: false };
@@ -55,6 +55,11 @@ async function assurerCategoriesParDefaut(prisma) {
   if (!paiement) {
     await prisma.movementCategory.create({ data: { ...CATEGORIE_PAIEMENT_FOURNISSEUR } });
     resultat.paiementFournisseur = true;
+  } else if (!paiement.isDefault) {
+    // Catégorie du même nom technique déjà créée par l'application (au premier règlement d'un fournisseur) : elle devient
+    // officiellement la catégorie système, avec sa protection, sans changer ses mouvements.
+    await prisma.movementCategory.update({ where: { id: paiement.id }, data: { isDefault: true } });
+    resultat.paiementFournisseurAdoptee = true;
   }
 
   return resultat;

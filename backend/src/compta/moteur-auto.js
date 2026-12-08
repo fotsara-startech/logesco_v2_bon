@@ -110,8 +110,22 @@ function cibleCommande(c, tauxTva = 0, R = regles) {
   ]);
 }
 
+/** Préfixe de la référence du mouvement financier créé par le règlement d'un fournisseur (routes/accounts.js) */
+const PREFIXE_REGLEMENT_FOURNISSEUR = 'PAY-FOUR-';
+
+/**
+ * Mouvement financier créé automatiquement par le règlement d'un fournisseur. Ce règlement est DÉJÀ écrit par son propre
+ * document (règlement fournisseur : débit 401 / crédit caisse, ou part payée de la commande) : l'écrire aussi comme
+ * dépense comptait la sortie d'argent deux fois (caisse créditée deux fois) et plaçait 9 000 en charges diverses.
+ */
+function estReglementFournisseurSysteme(m) {
+  return String(m?.reference || '').startsWith(PREFIXE_REGLEMENT_FOURNISSEUR);
+}
+
 function cibleDepense(m, categorie, R = regles) {
   if (m.statut === 'annule') return [];
+  // Cible vide : sur un poste où ce mouvement avait déjà été écrit en dépense, le moteur contre-passe l'écriture fautive
+  if (estReglementFournisseurSysteme(m)) return [];
   const montant = Math.max(0, entier(m.montant));
   return agreger([
     { compteNumero: compteDepense(categorie, R), net: montant },
@@ -527,6 +541,6 @@ class MoteurAuto {
 }
 
 module.exports = {
-  MoteurAuto, peutGenerer, jourComptable, compteDepense,
+  MoteurAuto, peutGenerer, jourComptable, compteDepense, estReglementFournisseurSysteme,
   cibleVente, cibleCommande, cibleDepense, cibleEcartCaisse, cibleCaisseClient, cibleReglementFournisseur, cibleMouvementCaisse,
 };

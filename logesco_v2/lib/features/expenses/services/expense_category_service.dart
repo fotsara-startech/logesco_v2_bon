@@ -106,6 +106,33 @@ class ExpenseCategoryService {
     }
   }
 
+  /// Fusionne une catégorie dans une autre : ses mouvements passent dans la catégorie cible. Renvoie le nombre de mouvements déplacés.
+  Future<ApiResponse<int>> mergeExpenseCategory(int sourceId, int targetId) async {
+    try {
+      final token = await _authService.getToken();
+      if (token == null) {
+        return ApiResponse.error(message: 'Token d\'authentification manquant');
+      }
+
+      final response = await http.post(
+        Uri.parse('${AppConfig.currentBaseUrl}/expense-categories/$sourceId/merge'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: json.encode({'targetId': targetId}),
+      );
+
+      final data = json.decode(response.body);
+      if (response.statusCode == 200) {
+        return ApiResponse.success(((data['data'] ?? {})['deplaces'] as num?)?.toInt() ?? 0);
+      }
+      return ApiResponse.error(message: data['message'] ?? 'expenses_category_merge_error'.tr);
+    } catch (e) {
+      return ApiResponse.error(message: 'reports_erreur_connexion'.trParams({'e': '${e}'}));
+    }
+  }
+
   /// Supprime une catégorie de dépense
   Future<ApiResponse<void>> deleteExpenseCategory(int id) async {
     try {

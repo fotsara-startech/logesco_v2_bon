@@ -187,6 +187,25 @@ function createExpenseCategoriesRouter({ prisma, authService, syncService }) {
                     });
                 }
 
+                // Catégorie système (« Paiement Fournisseur », « Dépenses générales »…) : l'application s'appuie sur son nom
+                // technique ; seule la couleur peut changer.
+                if (existingCategory.isDefault) {
+                    if (nom.trim() !== existingCategory.displayName || estActif === false) {
+                        return res.status(400).json({
+                            success: false,
+                            message: 'Cette catégorie est une catégorie système : elle ne peut être ni renommée ni désactivée (seule sa couleur peut changer)'
+                        });
+                    }
+                    const colorisee = await prisma.movementCategory.update({
+                        where: { id: categoryId },
+                        data: { color: couleur || existingCategory.color, dateModification: new Date() }
+                    });
+                    if (syncService) {
+                        await syncService.enqueue('movement_categories', 'UPDATE', colorisee);
+                    }
+                    return res.json({ success: true, data: colorisee, message: 'Catégorie de dépense mise à jour avec succès' });
+                }
+
                 // Vérifier l'unicité du nom (sauf pour la catégorie actuelle)
                 const duplicateCategory = await prisma.movementCategory.findFirst({
                     where: {
@@ -265,6 +284,14 @@ function createExpenseCategoriesRouter({ prisma, authService, syncService }) {
                 });
             }
 
+            // Catégorie système : jamais supprimée
+            if (existingCategory.isDefault) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Cette catégorie est une catégorie système : elle ne peut pas être supprimée'
+                });
+            }
+
             // Vérifier s'il y a des mouvements financiers liés à cette catégorie
             const relatedMovements = await prisma.financialMovement.count({
                 where: { categorieId: categoryId }
@@ -298,6 +325,75 @@ function createExpenseCategoriesRouter({ prisma, authService, syncService }) {
                 success: false,
                 message: 'Erreur lors de la suppression de la catégorie'
             });
+        }
+    });
+
+    /**
+     * POST /expense-categories/:id/merge   { "targetId": 12 }
+     * Fusionne une catégorie dans une autre : tous ses mouvements passent dans la catégorie cible, puis la catégorie
+     * d'origine est désactivée. Sert notamment à ranger dans « Paiement Fournisseur » les règlements saisis à la main
+     * dans une catégorie créée par l'utilisateur (ils cessent alors d'être comptés comme des charges).
+     * Réservé aux administrateurs ; une catégorie système ne peut pas être la source.
+     */
+    router.post('/:id/merge', async (req, res) => {
+        try {
+            const sourceId = parseInt(req.params.id);
+            const targetId = parseInt(req.body?.targetId);
+            if (isNaN(sourceId) || isNaN(targetId)) {
+                return res.status(400).json({ success: false, message: 'Catégories invalides' });
+            }
+
+            const utilisateur = req.user?.id
+                ? await prisma.utilisateur.findUnique({ where: { id: req.user.id }, include: { role: true } })
+                : null;
+            if (!utilisateur?.role?.isAdmin) {
+                return res.status(403).json({ success: false, message: 'Accès réservé aux administrateurs' });
+            }
+
+            if (sourceId === targetId) {
+                return res.status(400).json({ success: false, message: 'La catégorie à fusionner et la catégorie cible sont identiques' });
+            }
+            const [source, cible] = await Promise.all([
+                prisma.movementCategory.findUnique({ where: { id: sourceId } }),
+                prisma.movementCategory.findUnique({ where: { id: targetId } }),
+            ]);
+            if (!source || !cible) {
+                return res.status(404).json({ success: false, message: 'Catégorie de dépense non trouvée' });
+            }
+            if (source.isDefault) {
+                return res.status(400).json({ success: false, message: 'Une catégorie système ne peut pas être fusionnée dans une autre' });
+            }
+            if (!cible.isActive) {
+                return res.status(400).json({ success: false, message: 'La catégorie cible est désactivée' });
+            }
+
+            // Un mouvement après l'autre : chaque mise à jour est synchronisée vers le cloud et recomptabilisée par le moteur
+            // comptable ; en cas d'interruption, relancer la fusion termine le travail.
+            const mouvements = await prisma.financialMovement.findMany({ where: { categorieId: sourceId }, select: { id: true } });
+            for (const m of mouvements) {
+                const maj = await prisma.financialMovement.update({ where: { id: m.id }, data: { categorieId: targetId } });
+                if (syncService) {
+                    await syncService.enqueue('financial_movements', 'UPDATE', maj);
+                }
+            }
+
+            const desactivee = await prisma.movementCategory.update({
+                where: { id: sourceId },
+                data: { isActive: false, dateModification: new Date() }
+            });
+            if (syncService) {
+                await syncService.enqueue('movement_categories', 'UPDATE', desactivee);
+            }
+
+            console.log(`🔀 [Catégories] « ${source.displayName} » fusionnée dans « ${cible.displayName} » (${mouvements.length} mouvement(s))`);
+            res.json({
+                success: true,
+                data: { deplaces: mouvements.length, source: desactivee, cible },
+                message: `${mouvements.length} mouvement(s) déplacé(s) vers « ${cible.displayName} »`
+            });
+        } catch (error) {
+            console.error('Erreur fusion catégories dépense:', error);
+            res.status(500).json({ success: false, message: 'Erreur lors de la fusion des catégories' });
         }
     });
 

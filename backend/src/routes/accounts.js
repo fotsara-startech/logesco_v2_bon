@@ -888,7 +888,7 @@ function createAccountRouter({ prisma, authService, syncService, ...models }) {
                 displayName: 'Paiement Fournisseur',
                 color: '#EF4444',
                 icon: 'store',
-                isDefault: false,
+                isDefault: true,
                 isActive: true
               },
               update: {}

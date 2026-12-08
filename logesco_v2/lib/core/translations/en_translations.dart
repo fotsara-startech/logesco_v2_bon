@@ -5695,4 +5695,15 @@ const Map<String, String> enTranslations = {
   'backup_error_create': 'The backup failed',
   'backup_error_timeout': 'The LOGESCO server is taking too long to respond. Please try again shortly.',
   'backup_error_unreachable': 'Unable to reach this computer\'s LOGESCO server. Check that LOGESCO is running.',
+  // ── fusion des categories de depenses ──
+  'expenses_category_system_protected': 'System category: @name',
+  'expenses_category_system_tooltip': 'System category: cannot be edited or deleted',
+  'expenses_category_merge': 'Merge into another category',
+  'expenses_category_merge_title': 'Merge "@name"',
+  'expenses_category_merge_info': 'All movements of "@name" will be moved to the chosen category, then "@name" will be deactivated. This cannot be undone.',
+  'expenses_category_merge_target': 'Destination category',
+  'expenses_category_merge_supplier_hint': 'Supplier payments are not expenses: once moved to "Supplier payment", they no longer reduce the profit (the cost of goods sold already does).',
+  'expenses_category_merge_confirm': 'Merge',
+  'expenses_category_merge_success': '@count movement(s) moved to "@target"',
+  'expenses_category_merge_error': 'Merge failed',
 };
