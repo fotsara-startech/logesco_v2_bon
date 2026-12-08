@@ -7,6 +7,7 @@ import '../../sales/models/sale.dart';
 import '../../financial_movements/models/financial_movement.dart';
 import '../../boutiques/controllers/boutique_controller.dart';
 import 'package:intl/intl.dart';
+import '../../../core/utils/paged_fetch.dart';
 
 /// Service pour la gestion de la comptabilite et des bilans financiers
 class AccountingService {
@@ -78,15 +79,16 @@ class AccountingService {
       };
       if (boutiqueId != null) queryParams['boutiqueId'] = boutiqueId.toString();
 
-      final uri = Uri.parse('$_baseUrl/sales').replace(queryParameters: queryParams);
-      final response = await http.get(
-        uri,
-        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      );
+      // Filtre de période côté serveur (même format que la liste des ventes) : évite de rapatrier tout l'historique
+      queryParams['dateDebut'] = DateTime(startDate.year, startDate.month, startDate.day).toIso8601String().replaceAll('Z', '');
+      queryParams['dateFin'] = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59).toIso8601String().replaceAll('Z', '');
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final salesList = (data['data'] ?? []) as List;
+      // TOUTES les pages : sans cela, seules les 20 dernières ventes entraient dans le calcul
+      {
+        final salesList = await fetchAllPages((page, limit) => http.get(
+              Uri.parse('$_baseUrl/sales').replace(queryParameters: {...queryParams, 'page': '$page', 'limit': '$limit'}),
+              headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+            ));
         final sales = salesList.map((item) => Sale.fromJson(item as Map<String, dynamic>)).toList();
 
         // Filtrage cote client
@@ -114,7 +116,6 @@ class AccountingService {
 
         return filtered;
       }
-      throw Exception('Erreur API ventes: ${response.statusCode}');
     } catch (e) {
       return [];
     }
@@ -140,15 +141,12 @@ class AccountingService {
       };
       if (boutiqueId != null) queryParams['boutiqueId'] = boutiqueId.toString();
 
-      final uri = Uri.parse('$_baseUrl/financial-movements').replace(queryParameters: queryParams);
-      final response = await http.get(
-        uri,
-        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final list = (data['data'] ?? []) as List;
+      // TOUTES les pages : sans cela, seules les 20 dernières dépenses entraient dans le calcul
+      {
+        final list = await fetchAllPages((page, limit) => http.get(
+              Uri.parse('$_baseUrl/financial-movements').replace(queryParameters: {...queryParams, 'page': '$page', 'limit': '$limit'}),
+              headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+            ));
         final movements = list.map((item) => FinancialMovement.fromJson(item as Map<String, dynamic>)).toList();
 
         return movements.where((m) {
@@ -161,7 +159,6 @@ class AccountingService {
           return !d.isBefore(start) && !d.isAfter(end);
         }).toList();
       }
-      throw Exception('Erreur API mouvements: ${response.statusCode}');
     } catch (e) {
       return [];
     }

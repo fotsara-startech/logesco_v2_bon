@@ -10,6 +10,7 @@ import '../models/activity_report.dart';
 import '../../sales/models/sale.dart';
 import '../../financial_movements/models/financial_movement.dart';
 import '../../financial_movements/models/movement_category.dart';
+import '../../../core/utils/paged_fetch.dart';
 import '../../accounts/services/account_api_service.dart';
 import '../../company_settings/models/company_profile.dart';
 import '../utils/safe_financial_parser.dart';
@@ -721,18 +722,19 @@ class ActivityReportService {
       'status': 'completed',
     };
 
-    final uri = Uri.parse('$_baseUrl/sales').replace(queryParameters: queryParams);
-    final response = await http.get(
-      uri,
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-    );
+    // Filtre de période côté serveur (même format que la liste des ventes)
+    queryParams['dateDebut'] = DateTime(startDate.year, startDate.month, startDate.day).toIso8601String().replaceAll('Z', '');
+    queryParams['dateFin'] = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59).toIso8601String().replaceAll('Z', '');
 
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      final salesList = (data['data'] ?? []) as List;
+    // TOUTES les pages : sans cela, seules les 20 dernières ventes entraient dans le bilan
+    {
+      final salesList = await fetchAllPages((page, limit) => http.get(
+            Uri.parse('$_baseUrl/sales').replace(queryParameters: {...queryParams, 'page': '$page', 'limit': '$limit'}),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+          ));
       final sales = salesList.map((item) => Sale.fromJson(item as Map<String, dynamic>)).toList();
 
       // Filtrage côté client: exclure les ventes annulées
@@ -762,18 +764,15 @@ class ActivityReportService {
         'end_date': _formatDate(endDate),
       };
 
-      final uri = Uri.parse('$_baseUrl/financial-movements').replace(queryParameters: queryParams);
-      final response = await http.get(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final movementsList = (data['data'] ?? []) as List;
+      // TOUTES les pages : sans cela, seuls les 20 derniers mouvements entraient dans le bilan
+      {
+        final movementsList = await fetchAllPages((page, limit) => http.get(
+              Uri.parse('$_baseUrl/financial-movements').replace(queryParameters: {...queryParams, 'page': '$page', 'limit': '$limit'}),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Content-Type': 'application/json',
+              },
+            ));
 
         // Utilisation du parser sécurisé
         final movements = SafeFinancialParser.parseFinancialMovementsList(movementsList);
