@@ -464,6 +464,96 @@ function createAccountRouter({ prisma, authService, syncService, ...models }) {
   );
 
   /**
+   * GET /accounts/customers/:id/ventes?page=1&limit=50
+   * Toutes les ventes d'un client avec le détail de leur règlement : part payée avec l'avance, part payée en espèces, reste dû,
+   * et les écritures de paiement rattachées à chaque vente (avance consommée, espèces, règlements ultérieurs de la dette…).
+   */
+  router.get('/customers/:id/ventes',
+    validateId,
+    async (req, res) => {
+      try {
+        const clientId = parseInt(req.params.id);
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 50));
+
+        const where = { clientId };
+        const [total, ventes, compte] = await Promise.all([
+          prisma.vente.count({ where }),
+          prisma.vente.findMany({
+            where,
+            orderBy: [{ dateVente: 'desc' }, { id: 'desc' }],
+            skip: (page - 1) * limit,
+            take: limit,
+            include: { boutique: { select: { nom: true } } }
+          }),
+          prisma.compteClient.findUnique({ where: { clientId }, select: { soldeActuel: true } })
+        ]);
+
+        // Écritures de paiement de ces ventes (les écritures d'achat, qui débitent le compte, ne sont pas des paiements)
+        const ids = ventes.map((v) => v.id);
+        const paiements = ids.length === 0 ? [] : await prisma.transactionCompte.findMany({
+          where: { typeCompte: 'client', venteId: { in: ids }, typeTransaction: { in: ['paiement', 'depot'] } },
+          orderBy: [{ dateTransaction: 'asc' }, { id: 'asc' }]
+        });
+        const parVente = new Map();
+        for (const t of paiements) {
+          if (!parVente.has(t.venteId)) parVente.set(t.venteId, []);
+          parVente.get(t.venteId).push({
+            id: t.id,
+            date: t.dateTransaction,
+            typeTransaction: t.typeTransaction,
+            type: t.typeTransactionDetail || t.typeTransaction,
+            montant: parseFloat(t.montant) || 0,
+            description: t.description || ''
+          });
+        }
+
+        const nombre = (v) => parseFloat(v) || 0;
+        const data = ventes.map((v) => {
+          const montantPaye = nombre(v.montantPaye);
+          const avanceUtilisee = nombre(v.avanceUtilisee);
+          return {
+            id: v.id,
+            numeroVente: v.numeroVente,
+            dateVente: v.dateVente,
+            statut: v.statut,
+            modePaiement: v.modePaiement,
+            boutique: v.boutique?.nom || null,
+            montantTotal: nombre(v.montantTotal),
+            montantPaye,
+            avanceUtilisee,
+            // Espèces effectivement reçues : ce qui est payé, moins la part réglée avec l'avance du client
+            especes: Math.max(0, montantPaye - avanceUtilisee),
+            montantRestant: nombre(v.montantRestant),
+            paiements: parVente.get(v.id) || []
+          };
+        });
+
+        // Totaux de la page, ventes annulées exclues
+        const valides = data.filter((v) => v.statut !== 'annulee');
+        const somme = (champ) => valides.reduce((s, v) => s + v[champ], 0);
+
+        res.json({
+          success: true,
+          data,
+          resume: {
+            montantTotal: somme('montantTotal'),
+            avanceUtilisee: somme('avanceUtilisee'),
+            especes: somme('especes'),
+            montantRestant: somme('montantRestant'),
+            soldeCompte: compte ? nombre(compte.soldeActuel) : 0
+          },
+          pagination: { page, limit, total, totalPages: Math.ceil(total / limit), hasNext: page * limit < total, hasPrev: page > 1 },
+          message: 'Ventes du client récupérées avec succès'
+        });
+      } catch (error) {
+        console.error('Erreur récupération ventes du client:', error);
+        res.status(500).json(BaseResponseDTO.error('Erreur lors de la récupération des ventes du client'));
+      }
+    }
+  );
+
+  /**
    * POST /accounts/customers/:id/transactions
    * Crée une transaction sur un compte client (crédit/débit/paiement)
    */

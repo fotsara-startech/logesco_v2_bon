@@ -1,5 +1,7 @@
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
+const { validerComptage, metadataAvecComptage, construireRapport } = require('../services/cash-session-report');
+const { peutVoir } = require('../services/recent-activities');
 
 /**
  * Créer le routeur pour la gestion des sessions de caisse
@@ -302,6 +304,15 @@ function createCashSessionsRouter({ prisma, authService, syncService }) {
       const { soldeFermeture } = req.body;
       const userId = req.user.id;
 
+      // Fiche de comptage (billets et pièces comptés à la fermeture) : facultative, mais si elle est fournie son total
+      // doit être celui du solde déclaré
+      let comptage = null;
+      try {
+        comptage = validerComptage(req.body.comptage, soldeFermeture);
+      } catch (e) {
+        return res.status(400).json({ success: false, error: { message: e.message, code: 'VALIDATION_ERROR' } });
+      }
+
       // Extraire boutiqueId pour fermer la bonne session
       const boutiqueId = req.body.boutiqueId ||
         req.headers['x-boutique-id'] ||
@@ -415,7 +426,8 @@ function createCashSessionsRouter({ prisma, authService, syncService }) {
           soldeAttendu: soldeAttendu,
           ecart: ecart,
           dateFermeture: new Date(),
-          isActive: false
+          isActive: false,
+          ...(comptage ? { metadata: metadataAvecComptage(activeSession.metadata, comptage) } : {})
         },
         include: {
           caisse: true,
@@ -525,7 +537,13 @@ function createCashSessionsRouter({ prisma, authService, syncService }) {
 
       // Filtrer par boutique si fourni
       const boutiqueId = req.query.boutiqueId || req.headers['x-boutique-id'];
-      const where = { utilisateurId: userId };
+      // Un caissier ne voit que ses sessions ; un administrateur (ou un rôle ayant accès aux caisses) voit celles de tous les
+      // caissiers, pour pouvoir les consulter et les imprimer, et peut filtrer sur l'un d'eux avec ?userId=
+      const utilisateur = await prisma.utilisateur.findUnique({ where: { id: userId }, include: { role: true } });
+      const voitToutes = peutVoir(utilisateur?.role, ['cash_registers', 'cashRegister', 'cash_sessions']);
+      const where = {};
+      if (!voitToutes) where.utilisateurId = userId;
+      else if (parseInt(req.query.userId)) where.utilisateurId = parseInt(req.query.userId);
       if (boutiqueId) where.boutiqueId = parseInt(boutiqueId);
       
       const sessions = await prisma.cashSession.findMany({
@@ -926,6 +944,34 @@ function createCashSessionsRouter({ prisma, authService, syncService }) {
           code: 'AVAILABILITY_CHECK_ERROR'
         }
       });
+    }
+  });
+
+  // GET /api/v1/cash-sessions/:id/rapport - Rapport complet d'une session (impression) : informations, récapitulatif,
+  // ventes, mouvements, dépenses et fiche de comptage. Propriétaire de la session, administrateur ou rôle ayant accès aux caisses.
+  router.get('/:id/rapport', async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.id);
+      if (isNaN(sessionId)) {
+        return res.status(400).json({ success: false, error: { message: 'Identifiant de session invalide', code: 'VALIDATION_ERROR' } });
+      }
+
+      const rapport = await construireRapport(prisma, sessionId);
+      if (!rapport) {
+        return res.status(404).json({ success: false, error: { message: 'Session de caisse introuvable', code: 'SESSION_NOT_FOUND' } });
+      }
+
+      if (rapport.session.utilisateur.id !== req.user.id) {
+        const utilisateur = await prisma.utilisateur.findUnique({ where: { id: req.user.id }, include: { role: true } });
+        if (!peutVoir(utilisateur?.role, ['cash_registers', 'cashRegister', 'cash_sessions'])) {
+          return res.status(403).json({ success: false, error: { message: 'Accès réservé au caissier de cette session et aux administrateurs', code: 'FORBIDDEN' } });
+        }
+      }
+
+      res.json({ success: true, data: rapport });
+    } catch (error) {
+      console.error('❌ [Cash sessions] Erreur rapport:', error.message);
+      res.status(500).json({ success: false, error: { message: 'Erreur lors de la préparation du rapport', code: 'SESSION_REPORT_ERROR' } });
     }
   });
 
