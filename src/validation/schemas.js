@@ -226,12 +226,12 @@ const stockSchemas = {
   create: Joi.object({
     produitId: baseSchemas.id.required(),
     boutiqueId: baseSchemas.id, // Ajout du boutiqueId
-    quantiteInitiale: Joi.number().integer().min(0).default(0)
+    quantiteInitiale: Joi.number().min(0).precision(3).default(0)
   }),
 
   ajustement: Joi.object({
     produitId: baseSchemas.id.required(),
-    changementQuantite: Joi.number().integer().required(),
+    changementQuantite: Joi.number().precision(3).required(),
     notes: Joi.string().max(500).allow('', null)
   }),
 
@@ -260,7 +260,7 @@ const stockSchemas = {
     ajustements: Joi.array().items(
       Joi.object({
         produitId: baseSchemas.id.required(),
-        changementQuantite: Joi.number().integer().required(),
+        changementQuantite: Joi.number().precision(3).required(),
         notes: Joi.string().max(500).allow('', null)
       })
     ).min(1).max(50).required(),
@@ -271,7 +271,7 @@ const stockSchemas = {
     produitId: baseSchemas.id.required(),
     boutiqueId: baseSchemas.id,
     typeMouvement: Joi.string().valid('achat', 'vente', 'ajustement', 'retour', 'transfert', 'perte', 'correction').required(),
-    changementQuantite: Joi.number().integer().required(),
+    changementQuantite: Joi.number().precision(3).required(),
     notes: Joi.string().max(500).allow('', null),
     referenceId: baseSchemas.id.allow(null),
     typeReference: Joi.string().max(50).allow('', null)
@@ -285,11 +285,12 @@ const commandeApprovisionnementSchemas = {
     boutiqueId: baseSchemas.id.allow(null),
     dateLivraisonPrevue: baseSchemas.date.allow(null),
     modePaiement: baseSchemas.modePaiement.default('credit'),
+    tvaRecuperable: Joi.boolean().default(false),
     notes: Joi.string().max(500).allow('', null),
     details: Joi.array().items(
       Joi.object({
         produitId: baseSchemas.id.required(),
-        quantiteCommandee: Joi.number().integer().min(1).required(),
+        quantiteCommandee: Joi.number().min(0.001).precision(3).required(),
         coutUnitaire: baseSchemas.montant.required()
       })
     ).min(1).required()
@@ -298,6 +299,7 @@ const commandeApprovisionnementSchemas = {
   update: Joi.object({
     dateLivraisonPrevue: baseSchemas.date.allow(null),
     modePaiement: baseSchemas.modePaiement,
+    tvaRecuperable: Joi.boolean(),
     notes: Joi.string().max(500).allow('', null),
     statut: baseSchemas.statut
   }).min(1),
@@ -306,7 +308,7 @@ const commandeApprovisionnementSchemas = {
     details: Joi.array().items(
       Joi.object({
         detailId: baseSchemas.id.required(),
-        quantiteRecue: Joi.number().integer().min(0).required()
+        quantiteRecue: Joi.number().min(0).precision(3).required()
       })
     ).min(1).required(),
     modePaiement: baseSchemas.modePaiement.optional() // Permettre de changer le mode de paiement lors de la réception
@@ -342,7 +344,7 @@ const venteSchemas = {
     details: Joi.array().items(
       Joi.object({
         produitId: baseSchemas.id.required(),
-        quantite: Joi.number().integer().min(1).required(),
+        quantite: Joi.number().min(0.001).precision(3).required(),
         prixUnitaire: baseSchemas.montant.required(),
         prixAffiche: baseSchemas.montant.required(),
         remiseAppliquee: baseSchemas.montant.default(0),
@@ -394,7 +396,7 @@ const venteSchemas = {
   replaceItem: Joi.object({
     detailId: baseSchemas.id.required(),
     produitId: baseSchemas.id.required(),
-    quantite: Joi.number().integer().min(1).required(),
+    quantite: Joi.number().min(0.001).precision(3).required(),
     remiseAppliquee: baseSchemas.montant.default(0),
     montantVerse: baseSchemas.montant.default(0)
   })
@@ -478,7 +480,7 @@ const datePeremptionSchemas = {
   create: Joi.object({
     produitId: baseSchemas.id.required(),
     datePeremption: baseSchemas.date.required(),
-    quantite: Joi.number().integer().min(0).required(),
+    quantite: Joi.number().min(0).precision(3).required(),
     numeroLot: Joi.string().max(50).allow('', null),
     notes: Joi.string().max(500).allow('', null),
     boutiqueId: baseSchemas.id
@@ -486,7 +488,7 @@ const datePeremptionSchemas = {
 
   update: Joi.object({
     datePeremption: baseSchemas.date,
-    quantite: Joi.number().integer().min(0),
+    quantite: Joi.number().min(0).precision(3),
     numeroLot: Joi.string().max(50).allow('', null),
     notes: Joi.string().max(500).allow('', null),
     estEpuise: Joi.boolean()

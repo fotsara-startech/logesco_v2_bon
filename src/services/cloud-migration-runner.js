@@ -29,6 +29,41 @@ const MIGRATIONS = [
     sql: `ALTER TABLE details_ventes ADD COLUMN IF NOT EXISTS annule BOOLEAN NOT NULL DEFAULT false;
           ALTER TABLE details_ventes ADD COLUMN IF NOT EXISTS date_annulation TIMESTAMPTZ`,
   },
+  {
+    name: 'add_compta_socle',
+    sql: require('./compta-schema-pg'),
+  },
+  {
+    name: 'add_compta_immobilisations',
+    sql: require('./compta-schema-pg-immobilisations'),
+  },
+  {
+    name: 'add_compta_audit',
+    sql: require('./compta-schema-pg-audit'),
+  },
+  {
+    name: 'add_compta_lot6',
+    sql: require('./compta-schema-pg-lot6'),
+  },
+  {
+    name: 'quantites_decimales',
+    sql: `ALTER TABLE IF EXISTS "stock_boutiques" ALTER COLUMN "quantite_disponible" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_reservee" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "stock" ALTER COLUMN "quantite_disponible" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_reservee" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "transferts_stock" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_commandes_approvisionnement" ALTER COLUMN "quantite_commandee" TYPE DOUBLE PRECISION, ALTER COLUMN "quantite_recue" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_ventes" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "details_ventes_proforma" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "mouvements_stock" ALTER COLUMN "changement_quantite" TYPE DOUBLE PRECISION, ALTER COLUMN "stock_initial" TYPE DOUBLE PRECISION, ALTER COLUMN "stock_final" TYPE DOUBLE PRECISION ;
+          ALTER TABLE IF EXISTS "dates_peremption" ALTER COLUMN "quantite" TYPE DOUBLE PRECISION`,
+  },
+  {
+    name: 'add_product_image',
+    sql: 'ALTER TABLE produits ADD COLUMN IF NOT EXISTS image_url TEXT',
+  },
+  {
+    name: 'add_commande_tva_recuperable',
+    sql: 'ALTER TABLE commandes_approvisionnement ADD COLUMN IF NOT EXISTS tva_recuperable BOOLEAN NOT NULL DEFAULT false',
+  },
 ];
 
 const TRACKING_TABLE = '_app_migrations_pg';

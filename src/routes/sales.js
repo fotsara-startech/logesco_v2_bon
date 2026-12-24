@@ -3,6 +3,7 @@
  * Gestion complète du système de ventes avec vérification de stock
  */
 
+const { arrondirQte, stockSuffisant, montantLigne } = require('../utils/quantite');
 const express = require('express');
 const { appliquerFiltreDate, clauseDate, enMillisecondes } = require('../utils/filtre-date');
 const { computeSaleSettlement } = require('../services/sale-settlement');
@@ -73,7 +74,7 @@ async function restoreStockForDetail(tx, vente, detail, note) {
       typeMouvement: 'retour',
       changementQuantite: detail.quantite,
       stockInitial,
-      stockFinal: stockInitial + detail.quantite,
+      stockFinal: arrondirQte(stockInitial + detail.quantite),
       notes: note,
       referenceId: vente.id,
       typeReference: 'vente_annulee'
@@ -945,7 +946,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
               throw new Error(`Produit physique ${detail.produitId} non trouvé en stock`);
             }
 
-            if (stock.quantiteDisponible < detail.quantite) {
+            if (!stockSuffisant(stock.quantiteDisponible, detail.quantite)) {
               throw new Error(
                 `Stock insuffisant pour ${stock.produit.nom} (${stock.produit.reference}). ` +
                 `Disponible: ${stock.quantiteDisponible}, Demandé: ${detail.quantite}`
@@ -963,7 +964,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
 
         // Calculer le montant total de la vente
         const montantVente = details.reduce((total, detail) => {
-          return total + (detail.quantite * detail.prixUnitaire);
+          return total + montantLigne(detail.quantite, detail.prixUnitaire);
         }, 0);
 
         const montantVenteNet = montantVente - (montantRemise || 0);
@@ -1088,7 +1089,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
                   prixAffiche: detail.prixAffiche,
                   remiseAppliquee: detail.remiseAppliquee || 0,
                   justificationRemise: detail.justificationRemise || null,
-                  prixTotal: detail.quantite * detail.prixUnitaire
+                  prixTotal: montantLigne(detail.quantite, detail.prixUnitaire)
                 }))
               }
             },
@@ -1123,18 +1124,18 @@ function createSalesRouter({ prisma, authService, syncService }) {
               stockInitial = stock.quantiteDisponible;
               await tx.stockBoutique.update({
                 where: { id: stock.id },
-                data: { quantiteDisponible: stock.quantiteDisponible - detail.quantite }
+                data: { quantiteDisponible: arrondirQte(stock.quantiteDisponible - detail.quantite) }
               });
             } else {
               stockInitial = stock.quantiteDisponible;
               await tx.stock.update({
                 where: { id: stock.id },
-                data: { quantiteDisponible: stock.quantiteDisponible - detail.quantite }
+                data: { quantiteDisponible: arrondirQte(stock.quantiteDisponible - detail.quantite) }
               });
             }
 
             // 2. Calculer le stock APRÈS le mouvement
-            const stockFinal = stockInitial - detail.quantite;
+            const stockFinal = arrondirQte(stockInitial - detail.quantite);
 
             // Créer le mouvement de stock avec snapshots
             await tx.mouvementStock.create({
@@ -1868,7 +1869,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
             }
 
             // 2. Calculer le stock APRÈS le mouvement
-            const stockFinal = stockInitial + detail.quantite;
+            const stockFinal = arrondirQte(stockInitial + detail.quantite);
 
             // Créer le mouvement de stock d'annulation avec snapshots
             await tx.mouvementStock.create({
@@ -2355,7 +2356,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
         if (prixUnitaire < 0) {
           return res.status(400).json({ success: false, message: 'Remise supérieure au prix du produit' });
         }
-        const nouveauPrixHT = quantite * prixUnitaire;
+        const nouveauPrixHT = montantLigne(quantite, prixUnitaire);
 
         // Contrôle de stock en amont (message clair avant tout calcul d'argent) ;
         // la vérification faisant foi est refaite dans la transaction.
@@ -2365,7 +2366,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
             : await prisma.stock.findUnique({ where: { produitId } });
           const rendu = ancienDetail.produitId === produitId ? ancienDetail.quantite : 0;
           const disponible = (stockActuel?.quantiteDisponible || 0) + rendu;
-          if (disponible < quantite) {
+          if (!stockSuffisant(disponible, quantite)) {
             return res.status(400).json({
               success: false,
               message: `Stock insuffisant pour ${nouveauProduit.nom} (${nouveauProduit.reference}). Disponible: ${disponible}, Demandé: ${quantite}`
@@ -2416,22 +2417,22 @@ function createSalesRouter({ prisma, authService, syncService }) {
                 where: { boutiqueId_produitId: { boutiqueId: vente.boutiqueId, produitId } }
               });
               stockInitial = stockBoutique?.quantiteDisponible || 0;
-              if (!stockBoutique || stockInitial < quantite) {
+              if (!stockBoutique || !stockSuffisant(stockInitial, quantite)) {
                 throw new Error(`Stock insuffisant pour ${nouveauProduit.nom} (${nouveauProduit.reference}). Disponible: ${stockInitial}, Demandé: ${quantite}`);
               }
               await tx.stockBoutique.update({
                 where: { id: stockBoutique.id },
-                data: { quantiteDisponible: stockInitial - quantite }
+                data: { quantiteDisponible: arrondirQte(stockInitial - quantite) }
               });
             } else {
               const stock = await tx.stock.findUnique({ where: { produitId } });
               stockInitial = stock?.quantiteDisponible || 0;
-              if (!stock || stockInitial < quantite) {
+              if (!stock || !stockSuffisant(stockInitial, quantite)) {
                 throw new Error(`Stock insuffisant pour ${nouveauProduit.nom} (${nouveauProduit.reference}). Disponible: ${stockInitial}, Demandé: ${quantite}`);
               }
               await tx.stock.update({
                 where: { id: stock.id },
-                data: { quantiteDisponible: stockInitial - quantite }
+                data: { quantiteDisponible: arrondirQte(stockInitial - quantite) }
               });
             }
 
@@ -2442,7 +2443,7 @@ function createSalesRouter({ prisma, authService, syncService }) {
                 typeMouvement: 'vente',
                 changementQuantite: -quantite,
                 stockInitial,
-                stockFinal: stockInitial - quantite,
+                stockFinal: arrondirQte(stockInitial - quantite),
                 notes: `Remplacement article (vente ${vente.numeroVente})`,
                 referenceId: venteId,
                 typeReference: 'vente'

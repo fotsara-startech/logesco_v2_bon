@@ -52,6 +52,13 @@ const { createExpenseCategoriesRouter } = require('./routes/expense-categories')
 const companySettingsRouter = require('./routes/company-settings');
 const createPrintingRouter = require('./routes/printing');
 const { createFinancialMovementRouter } = require('./routes/financial-movements');
+const { createComptaRouter } = require('./routes/compta');
+const { ComptaService } = require('./compta/compta-service');
+const { MoteurAuto } = require('./compta/moteur-auto');
+const { EtatsService } = require('./compta/etats');
+const { ImmobilisationService } = require('./compta/immobilisations');
+const { ClotureService } = require('./compta/cloture');
+const comptaReferentiel = require('./compta/referentiel');
 const { createCommercialReportRouter } = require('./routes/commercial-reports');
 const { createMovementCategoryRouter } = require('./routes/movement-categories');
 const { createUserRouter } = require('./routes/users');
@@ -65,7 +72,10 @@ const { createProformaRouter } = require('./routes/proformas');
 const { createBoutiquesRouter } = require('./routes/boutiques');
 const { createSyncRouter } = require('./routes/sync');
 const { createDecisionsRouter } = require('./routes/decisions');
+const { createBackupRouter } = require('./routes/backups');
+const { BackupService } = require('./services/backup-service');
 
+const { assurerCategoriesParDefaut } = require('./utils/default-categories');
 /**
  * Serveur principal LOGESCO API
  * Support hybride local (SQLite) et cloud (PostgreSQL)
@@ -85,6 +95,12 @@ class LogescoServer {
    */
   async _runAutoSeed(prisma) {
     try {
+      // Catégories par défaut : « Dépenses générales » (une seule fois, si aucune catégorie n'existe) et « Paiement Fournisseur » : avant le « fast path »
+      // ci-dessous, pour que les installations déjà initialisées sans aucune catégorie en reçoivent une aussi.
+      const creees = await assurerCategoriesParDefaut(prisma);
+      if (creees.depenseGenerale) console.log('✅ Catégorie de dépense par défaut créée (Dépenses générales)');
+      if (creees.paiementFournisseur) console.log('✅ Catégorie « Paiement Fournisseur » créée');
+
       // Vérifications parallèles pour éviter les allers-retours séquentiels
       const [userCount, boutiquePrincipale] = await Promise.all([
         prisma.utilisateur.count(),
@@ -539,6 +555,14 @@ class LogescoServer {
       // Seed automatique si la base est vide (première installation)
       await this._runAutoSeed(prisma);
 
+      // Comptabilité : plan comptable et journaux livrés avec l'application (idempotent)
+      try {
+        const ref = await comptaReferentiel.ensureReferentiel(prisma);
+        if (ref.comptes || ref.journaux) console.log(`📒 Comptabilité : ${ref.comptes} compte(s) et ${ref.journaux} journal(aux) chargé(s)`);
+      } catch (e) {
+        console.warn('⚠️  Comptabilité : chargement du référentiel impossible (non bloquant) :', e.message);
+      }
+
       // Initialiser les modèles et services en premier → serveur prêt le plus vite possible
       this.models = new ModelFactory(prisma);
       this.authService = new AuthService(this.models.utilisateur);
@@ -573,6 +597,14 @@ class LogescoServer {
         this.movementReportService = new MovementReportService(prisma, this.financialMovementService);
       }
 
+      this.comptaService = new ComptaService(prisma, this.syncService || null);
+      // Écritures automatiques : générées uniquement par le poste de référence (voir compta/moteur-auto.js)
+      this.moteurCompta = new MoteurAuto(prisma, this.comptaService);
+      this.etatsCompta = new EtatsService(prisma, this.comptaService, this.moteurCompta);
+      this.immobilisationsCompta = new ImmobilisationService(prisma, this.comptaService, this.moteurCompta);
+      this.clotureCompta = new ClotureService(prisma, this.comptaService, this.moteurCompta, this.immobilisationsCompta, { sauvegardeAuto: true });
+      if (process.env.COMPTA_AUTO !== 'off') this.moteurCompta.demarrer();
+
       // Exposer prisma dans app.locals pour le sync middleware
       this.app.locals.prisma = prisma;
 
@@ -589,6 +621,9 @@ class LogescoServer {
       // Démarrer le serveur HTTP → /health répond dès ici
       await this.listen();
       console.log('🚀 Serveur LOGESCO API démarré avec succès');
+
+      // Sauvegarde automatique quotidienne (base SQLite locale uniquement ; sans effet sur une base cloud)
+      this.backupService?.demarrerPlanification();
 
       // ── Initialisation différée du sync (pull delta, replay) ─────────────
       setImmediate(async () => {
@@ -809,6 +844,16 @@ class LogescoServer {
       movementReportService: this.movementReportService
     }));
 
+    this.app.use(`/api/${apiVersion}/compta`, createComptaRouter({
+      authService: this.authService,
+      prisma: this.models.prisma,
+      comptaService: this.comptaService,
+      moteurAuto: this.moteurCompta,
+      etatsService: this.etatsCompta,
+      immobilisationService: this.immobilisationsCompta,
+      clotureService: this.clotureCompta
+    }));
+
     this.app.use(`/api/${apiVersion}/commercial-reports`, createCommercialReportRouter({
       authService: this.authService,
       commercialReportService: this.commercialReportService
@@ -844,6 +889,14 @@ class LogescoServer {
       prisma: this.models.prisma,
       authService: this.authService,
       syncService: this.syncService
+    }));
+
+    // Sauvegardes de la base de données (automatique quotidienne + manuelle) dans Documents\LOGESCO\Sauvegardes
+    this.backupService = new BackupService({ prisma: this.models.prisma });
+    this.app.use(`/api/${apiVersion}/backups`, createBackupRouter({
+      prisma: this.models.prisma,
+      authService: this.authService,
+      backupService: this.backupService
     }));
 
     // Routes pour les licences
@@ -970,6 +1023,7 @@ class LogescoServer {
    */
   async stop() {
     try {
+      this.backupService?.arreter();
       if (this.server) {
         await new Promise((resolve) => {
           this.server.close(resolve);

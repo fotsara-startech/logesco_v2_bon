@@ -3,6 +3,7 @@
  * Pas de mouvement de stock ni financier — simple enregistrement
  */
 
+const { arrondirQte, stockSuffisant } = require('../utils/quantite');
 const express = require('express');
 const { appliquerFiltreDate, clauseDate } = require('../utils/filtre-date');
 const { authenticateToken } = require('../middleware/auth');
@@ -334,7 +335,7 @@ function createProformaRouter({ prisma, authService, syncService }) {
         }
 
         // Vérifier si le stock est suffisant
-        if (stockDisponible < detail.quantite) {
+        if (!stockSuffisant(stockDisponible, detail.quantite)) {
           return res.status(400).json({
             success: false,
             message: `Stock insuffisant pour ${detail.produit?.nom || produit?.nom || 'produit ' + detail.produitId}. Disponible: ${stockDisponible}, Requis: ${detail.quantite}`,

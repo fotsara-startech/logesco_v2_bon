@@ -1,0 +1,72 @@
+{
+  "_avertissement": "Règles d'imputation des écritures automatiques. Propositions SYSCOHADA à faire relire par un expert-comptable : modifier un numéro de compte ici suffit, sans toucher au code. Les comptes cités doivent exister dans le plan comptable.",
+  "comptes": {
+    "clients": "411",
+    "avancesClients": "4191",
+    "ventesMarchandises": "701",
+    "tvaFacturee": "4431",
+    "caisse": "571",
+    "fournisseurs": "401",
+    "avancesFournisseurs": "4091",
+    "achatsMarchandises": "601",
+    "ecartCaisseNegatif": "658",
+    "ecartCaissePositif": "758",
+    "tvaRecuperable": "4452",
+    "remisesAccordees": "709",
+    "tvaDue": "4441"
+  },
+  "journaux": {
+    "ventes": "VT",
+    "achats": "AC",
+    "caisse": "CA"
+  },
+  "depenses": {
+    "compteParDefaut": "658",
+    "motsCles": [
+      ["frais d approche", "611"],
+      ["transport sur achat", "611"],
+      ["transit", "611"],
+      ["loyer", "622"],
+      ["electricite", "605"],
+      ["eau", "605"],
+      ["carburant", "61"],
+      ["transport", "61"],
+      ["telephone", "628"],
+      ["internet", "628"],
+      ["salaire", "661"],
+      ["main d'oeuvre", "661"],
+      ["entretien", "624"],
+      ["reparation", "624"],
+      ["maintenance", "624"],
+      ["fourniture", "604"],
+      ["publicite", "627"],
+      ["frais bancaire", "631"],
+      ["banque", "631"],
+      ["assurance", "625"],
+      ["impot", "64"],
+      ["taxe", "64"],
+      ["cnps", "664"]
+    ],
+    "parCategorie": { "paiement_fournisseur": "401" }
+  },
+  "caisseManuelle": {
+    "_commentaire": "Entrées et sorties de caisse saisies à la main, sans nature connue : elles vont en compte d'attente (à justifier par une écriture d'opérations diverses) sauf mot-clé reconnu dans le libellé.",
+    "attenteEntree": "4712",
+    "attenteSortie": "4711",
+    "motsCles": [
+      ["apport", "462"],
+      ["compte courant", "462"],
+      ["associe", "462"],
+      ["prelevement", "462"],
+      ["retrait banque", "585"],
+      ["versement banque", "585"],
+      ["depot banque", "585"],
+      ["remise en banque", "585"],
+      ["banque", "585"]
+    ]
+  },
+  "ventes": {
+    "_commentaire": "remisesEnRrr : la remise accordée sur une vente est comptabilisée en 709 (rabais, remises et ristournes) au lieu d être déduite du chiffre d affaires",
+    "remisesEnRrr": true
+  }
+}

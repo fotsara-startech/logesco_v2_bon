@@ -22,7 +22,7 @@
  */
 
 /** Données de base : ordre sans importance pour l'envoi (le rejeu trie), mais lisible : parents d'abord */
-const TABLES_GRAINE = ['user_roles', 'boutiques', 'utilisateurs', 'cash_registers', 'parametres_entreprise', 'user_boutique_assignments'];
+const TABLES_GRAINE = ['user_roles', 'boutiques', 'utilisateurs', 'cash_registers', 'parametres_entreprise', 'user_boutique_assignments', 'movement_categories'];
 
 const LOT_PAR_DEFAUT = 1000;
 

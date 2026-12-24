@@ -40,6 +40,11 @@ const MIGRATION_ORDER = [
   'add_separation_commande_visibilite_ventes',
   'add_avance_utilisee',
   'add_annulation_articles_vente',
+  'add_compta_socle',
+  'add_compta_immobilisations',
+  'add_commande_tva_recuperable',
+  'add_compta_audit',
+  'add_compta_lot6',
 ];
 
 const TRACKING_TABLE = '_app_migrations';

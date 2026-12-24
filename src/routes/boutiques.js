@@ -3,6 +3,7 @@
  * CRUD boutiques, assignations utilisateurs, transferts de stock, dashboard consolidé
  */
 
+const { arrondirQte, stockSuffisant } = require('../utils/quantite');
 const express = require('express');
 const { like } = require('../utils/search');
 const { appliquerFiltreDate, clauseDate } = require('../utils/filtre-date');
@@ -324,14 +325,14 @@ function createBoutiquesRouter({ prisma, authService, syncService }) {
       const srcId = parseInt(sourceBoutiqueId);
       const dstId = parseInt(destBoutiqueId);
       const prdId = parseInt(produitId);
-      const qty = parseInt(quantite);
+      const qty = arrondirQte(parseFloat(String(quantite).replace(',', '.')));
 
       // Vérifier le stock source
       const stockSource = await prisma.stockBoutique.findUnique({
         where: { boutiqueId_produitId: { boutiqueId: srcId, produitId: prdId } }
       });
 
-      if (!stockSource || stockSource.quantiteDisponible < qty) {
+      if (!stockSource || !stockSuffisant(stockSource.quantiteDisponible, qty)) {
         return res.status(400).json(BaseResponseDTO.error(
           `Stock insuffisant. Disponible: ${stockSource?.quantiteDisponible ?? 0}, Demandé: ${qty}`
         ));
