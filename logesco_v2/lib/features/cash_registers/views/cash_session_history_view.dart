@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import '../services/cash_session_report_service.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../controllers/cash_session_controller.dart';
@@ -540,6 +541,12 @@ class CashSessionHistoryView extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (session.id != null)
+                    IconButton(
+                      tooltip: 'cash_report_print'.tr,
+                      icon: const Icon(Icons.print_outlined),
+                      onPressed: () => CashSessionReportService.printSession(session.id!),
+                    ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
@@ -818,6 +825,12 @@ class CashSessionHistoryView extends StatelessWidget {
           ),
         ),
         actions: [
+          if (session.id != null)
+            TextButton.icon(
+              onPressed: () => CashSessionReportService.printSession(session.id!),
+              icon: const Icon(Icons.print_outlined),
+              label: Text('cash_report_print'.tr),
+            ),
           TextButton(
             onPressed: () => Get.back(),
             child: Text('cash_session_history_close'.tr),

@@ -87,3 +87,6 @@ Thumbs.db
 !.env.example
 backend/.env.*
 !backend/.env.example
+
+# Variables Render des clients (mots de passe de bases) : jamais dans git
+deploiement-render/

@@ -132,12 +132,13 @@ class CashSessionService {
   }
 
   /// Se déconnecter de la caisse (clôturer la session)
-  static Future<CashSession> disconnectFromCashRegister(double soldeFermeture) async {
+  static Future<CashSession> disconnectFromCashRegister(double soldeFermeture, {Map<String, int>? comptage}) async {
     try {
       final headers = await _authHeaders();
       final boutiqueId = _activeBoutiqueId;
       final body = {
         'soldeFermeture': soldeFermeture,
+        if (comptage != null && comptage.isNotEmpty) 'comptage': comptage,
         if (boutiqueId != null) 'boutiqueId': boutiqueId,
       };
 

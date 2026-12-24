@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/cash_session_controller.dart';
 import '../../auth/controllers/auth_controller.dart';
+import 'cash_counting_sheet.dart';
 
 /// Dialog pour clôturer une session de caisse
 /// La caissière ne voit PAS le montant attendu, elle saisit uniquement ce qu'elle a
@@ -17,6 +18,9 @@ class _CloseCashSessionDialogState extends State<CloseCashSessionDialog> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   double _soldeFermeture = 0.0;
+
+  /// Fiche de comptage (billets et pièces) : quand elle est remplie, elle fixe le montant déclaré
+  Map<String, int> _comptage = {};
 
   @override
   void dispose() {
@@ -90,6 +94,30 @@ class _CloseCashSessionDialogState extends State<CloseCashSessionDialog> {
 
                         // Saisie du montant en caisse
                         _buildAmountField(),
+
+                        const SizedBox(height: 12),
+
+                        // Fiche de comptage par coupure (facultative) : le total remplit le montant ci-dessus
+                        Theme(
+                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.calculate_outlined),
+                            title: Text('cash_count_title'.tr, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text('cash_count_hint'.tr, style: const TextStyle(fontSize: 12)),
+                            children: [
+                              CashCountingSheet(onChanged: (comptage, total) {
+                                setState(() {
+                                  _comptage = comptage;
+                                  if (comptage.isNotEmpty) {
+                                    _amountController.text = '$total';
+                                    _soldeFermeture = total.toDouble();
+                                  }
+                                });
+                              }),
+                            ],
+                          ),
+                        ),
 
                         const SizedBox(height: 16),
 
@@ -223,7 +251,10 @@ class _CloseCashSessionDialogState extends State<CloseCashSessionDialog> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _amountController,
+          // Un comptage par coupure fixe le montant : on le vide pour saisir le total à la main
+          readOnly: _comptage.isNotEmpty,
           decoration: InputDecoration(
+            helperText: _comptage.isNotEmpty ? 'cash_count_amount_from_count'.tr : null,
             labelText: 'cash_session_total_amount'.tr,
             hintText: 'cash_session_enter_amount_hint'.tr,
             suffixText: 'FCFA',
@@ -438,7 +469,7 @@ class _CloseCashSessionDialogState extends State<CloseCashSessionDialog> {
 
     if (!confirmed) return;
 
-    final success = await sessionController.disconnectFromCashRegister(_soldeFermeture, showSummary: false);
+    final success = await sessionController.disconnectFromCashRegister(_soldeFermeture, showSummary: false, comptage: _comptage.isEmpty ? null : _comptage);
 
     if (success) {
       Navigator.of(context).pop(); // Fermer cette fenêtre d'abord...

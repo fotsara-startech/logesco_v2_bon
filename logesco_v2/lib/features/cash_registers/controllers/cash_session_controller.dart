@@ -1,3 +1,4 @@
+import '../services/cash_session_report_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/cash_session_model.dart';
@@ -145,7 +146,7 @@ class CashSessionController extends GetxController {
   /// puis appelle [showClosedSessionSummary]. Ouvrir le résumé ici, pendant que
   /// la fenêtre de clôture est encore là, faisait fermer le résumé par le
   /// `Navigator.pop()` de l'appelant et laissait la fenêtre de clôture ouverte.
-  Future<bool> disconnectFromCashRegister(double soldeFermeture, {bool showSummary = true}) async {
+  Future<bool> disconnectFromCashRegister(double soldeFermeture, {bool showSummary = true, Map<String, int>? comptage}) async {
     try {
       isDisconnecting.value = true;
 
@@ -154,7 +155,7 @@ class CashSessionController extends GetxController {
       print('═══════════════════════════════════════════════════════════');
       print('📤 Envoi au backend: soldeFermeture = $soldeFermeture FCFA');
 
-      final session = await CashSessionService.disconnectFromCashRegister(soldeFermeture);
+      final session = await CashSessionService.disconnectFromCashRegister(soldeFermeture, comptage: comptage);
 
       print('📥 Réponse reçue du backend:');
       print('   Session ID: ${session.id}');
@@ -268,6 +269,12 @@ class CashSessionController extends GetxController {
           ],
         ),
         actions: [
+          if (session.id != null)
+            TextButton.icon(
+              onPressed: () => CashSessionReportService.printSession(session.id!),
+              icon: const Icon(Icons.print_outlined),
+              label: Text('cash_report_print'.tr),
+            ),
           TextButton(
             onPressed: () => Get.back(),
             child: Text('suppliers_close'.tr),

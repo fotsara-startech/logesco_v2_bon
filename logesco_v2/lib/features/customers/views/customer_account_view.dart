@@ -6,6 +6,7 @@ import '../services/statement_pdf_service.dart';
 import '../../accounts/models/account.dart';
 import '../../accounts/widgets/unpaid_sales_selector_dialog.dart';
 import '../../accounts/widgets/credit_sales_list_dialog.dart';
+import '../../accounts/widgets/customer_sales_payments_dialog.dart';
 import '../../financial_movements/controllers/financial_movement_controller.dart';
 import '../../../core/services/cash_register_refresh_service.dart';
 import '../../cash_registers/controllers/cash_session_controller.dart';
@@ -235,6 +236,23 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                   ),
                 ),
               if (aDette) const SizedBox(width: 8),
+              // Toutes les ventes du client avec le détail de leur règlement (avance, espèces, reste dû)
+              OutlinedButton.icon(
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (context) => CustomerSalesPaymentsDialog(
+                    clientId: _customer!.id,
+                    clientName: _customer!.nomComplet,
+                  ),
+                ),
+                icon: const Icon(Icons.receipt, size: 18, color: Colors.white),
+                label: Text('customers_sales_payments_button'.tr, style: const TextStyle(color: Colors.white)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Colors.white),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: _showDepositDialog,
                 icon: const Icon(Icons.savings_outlined, size: 18),
