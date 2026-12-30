@@ -22,6 +22,7 @@ const {
 const { enregistrerPrixAchatEtRecalculerCump } = require('../services/cump-service');
 const installation = require('../utils/installation');
 const { prochaineReferenceProduit } = require('../utils/product-reference');
+const { normaliserNom, trouverProduitParNom } = require('../services/produit-nom');
 
 // Configuration multer pour les images de produits
 const productImageUpload = multer({
@@ -379,6 +380,16 @@ function createProductRouter(models) {
           );
         }
 
+        // Deux articles ne peuvent pas porter le même nom
+        const memeNom = await trouverProduitParNom(models.prisma, produitData.nom);
+        if (memeNom) {
+          return res.status(409).json(
+            BaseResponseDTO.error(`Un article nommé « ${memeNom.nom} » existe déjà (référence ${memeNom.reference})`, [
+              { field: 'nom', message: 'Le nom doit être unique', value: produitData.nom }
+            ])
+          );
+        }
+
         // Gérer la conversion de catégorie nom -> ID
         let categorieId = null;
         if (produitData.categorie && produitData.categorie.trim() !== '') {
@@ -537,6 +548,18 @@ function createProductRouter(models) {
           if (duplicateRef.length > 0) {
             return res.status(409).json(
               BaseResponseDTO.error('Cette référence produit existe déjà')
+            );
+          }
+        }
+
+        // Nom unique (contrôlé seulement s'il change : un doublon déjà présent ne bloque pas les autres modifications)
+        if (updateData.nom && normaliserNom(updateData.nom) !== normaliserNom(existingProduct.nom)) {
+          const memeNom = await trouverProduitParNom(models.prisma, updateData.nom, produitId);
+          if (memeNom) {
+            return res.status(409).json(
+              BaseResponseDTO.error(`Un article nommé « ${memeNom.nom} » existe déjà (référence ${memeNom.reference})`, [
+              { field: 'nom', message: 'Le nom doit être unique', value: updateData.nom }
+            ])
             );
           }
         }
@@ -1020,6 +1043,11 @@ function createProductRouter(models) {
                 reference: productData.reference,
                 error: 'Référence déjà existante'
               });
+              continue;
+            }
+
+            if (await trouverProduitParNom(models.prisma, productData.nom)) {
+              errors.push({ index: i, reference: productData.reference, error: 'Un article porte déjà ce nom' });
               continue;
             }
 

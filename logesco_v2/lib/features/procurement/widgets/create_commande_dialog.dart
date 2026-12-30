@@ -13,6 +13,7 @@ import '../../products/controllers/product_controller.dart';
 import '../../inventory/services/inventory_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../shared/constants/constants.dart';
+import '../../../core/routes/app_routes.dart';
 import '../controllers/procurement_controller.dart';
 
 class CreateCommandeDialog extends StatefulWidget {
@@ -602,6 +603,23 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
     }
   }
 
+  /// Raccourci : crée un article dans le formulaire habituel, puis le sélectionne ici, prêt à être ajouté à la commande
+  Future<void> _creerNouvelArticle() async {
+    final cree = await Get.toNamed(AppRoutes.createProduct);
+    if (cree is! Product || !mounted) return;
+
+    _searchController.clear(); // l'article doit apparaître dans la liste, quel que soit le filtre en cours
+    await productController.loadProducts();
+    if (!mounted) return;
+    _filterProducts();
+    _productStocks[cree.id] = 0;
+    setState(() {
+      selectedProduct = filteredProducts.firstWhereOrNull((p) => p.id == cree.id) ?? cree;
+      _unitCostController.text = (cree.prixAchat ?? cree.prixUnitaire * 0.8).toStringAsFixed(0);
+    });
+    SnackbarHelper.success('procurement_new_product_selected'.trParams({'nom': cree.nom}));
+  }
+
   void _onScroll() {
     // Pagination infinie désactivée - tous les produits sont déjà chargés
   }
@@ -673,15 +691,32 @@ class _ProductSelectionDialogState extends State<_ProductSelectionDialog> {
 
               const Divider(height: 32),
 
-              // Recherche de produit
-              TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  labelText: 'procurement_search_product'.tr,
-                  hintText: 'procurement_search_placeholder'.tr,
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
-                ),
+              // Recherche de produit + raccourci de création d'un nouvel article
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        labelText: 'procurement_search_product'.tr,
+                        hintText: 'procurement_search_placeholder'.tr,
+                        prefixIcon: const Icon(Icons.search),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Tooltip(
+                    message: 'procurement_new_product_tooltip'.tr,
+                    child: OutlinedButton.icon(
+                      onPressed: _creerNouvelArticle,
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+                      icon: const Icon(Icons.add_box_outlined),
+                      label: Text('procurement_new_product'.tr),
+                    ),
+                  ),
+                ],
               ),
 
               const SizedBox(height: 16),

@@ -5607,5 +5607,10 @@ const Map<String, String> esTranslations = {
   'server_saved': 'Servidor guardado: @host',
   'server_reset': 'Dirección predeterminada',
   'server_reset_done': 'Dirección predeterminada restablecida: @host',
+  // ── raccourci nouvel article / nom unique ──
+  'procurement_new_product': 'Nuevo artículo',
+  'procurement_new_product_tooltip': 'Crear un artículo que aún no existe y añadirlo al pedido',
+  'procurement_new_product_selected': 'Artículo «@nom» creado: indique la cantidad y el coste, y añádalo.',
+  'products_nom_existe_deja': 'Ya existe un artículo llamado «@nom» (referencia @ref)',
 };
 // };

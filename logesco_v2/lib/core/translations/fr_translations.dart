@@ -5664,4 +5664,9 @@ Map<String, String> frTranslations = {
   'server_saved': 'Serveur enregistré : @host',
   'server_reset': 'Adresse par défaut',
   'server_reset_done': 'Adresse par défaut rétablie : @host',
+  // ── raccourci nouvel article / nom unique ──
+  'procurement_new_product': 'Nouvel article',
+  'procurement_new_product_tooltip': 'Créer un article qui n\'existe pas encore et l\'ajouter à la commande',
+  'procurement_new_product_selected': 'Article « @nom » créé : indiquez la quantité et le coût, puis ajoutez-le.',
+  'products_nom_existe_deja': 'Un article nommé « @nom » existe déjà (référence @ref)',
 };

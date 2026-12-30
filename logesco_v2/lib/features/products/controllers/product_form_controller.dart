@@ -2,7 +2,9 @@
 import 'package:get/get.dart';
 import 'package:logesco_v2/core/utils/snackbar_helper.dart';
 import '../../../core/utils/exceptions.dart';
+import 'dart:async';
 import '../models/product.dart';
+import '../utils/nom_produit.dart';
 import '../models/category_model.dart';
 import '../services/api_product_service.dart';
 import '../services/category_service.dart';
@@ -88,6 +90,7 @@ class ProductFormController extends GetxController {
 
   @override
   void onClose() {
+    _nomTimer?.cancel();
     _disposeControllers();
     super.onClose();
   }
@@ -282,7 +285,28 @@ class ProductFormController extends GetxController {
       nomError.value = 'roles_name_min_length'.tr;
     } else {
       nomError.value = '';
+      // Unicité du nom : vérifiée auprès du serveur dès que la saisie se calme
+      _nomTimer?.cancel();
+      _nomTimer = Timer(const Duration(milliseconds: 500), () => _verifierNomUnique(nom));
     }
+  }
+
+  Timer? _nomTimer;
+
+  /// Un autre article porte-t-il déjà ce nom ? Renseigne nomError ; ne bloque jamais sur une erreur réseau (le serveur refusera à l'enregistrement)
+  Future<bool> _verifierNomUnique(String nom) async {
+    try {
+      final trouves = await _productService.getProducts(search: nom, limit: 50);
+      final editId = isEditing.value ? editingProduct.value?.id : null;
+      final doublon = trouves.firstWhereOrNull((p) => p.id != editId && NomProduit.memeNom(p.nom, nom));
+      // La saisie a pu changer pendant la requête
+      if (nomController.text.trim() != nom) return true;
+      if (doublon != null) {
+        nomError.value = 'products_nom_existe_deja'.trParams({'nom': doublon.nom, 'ref': doublon.reference});
+        return false;
+      }
+    } catch (_) {/* contrôle serveur à l'enregistrement */}
+    return true;
   }
 
   /// Validation du prix
@@ -562,6 +586,11 @@ class ProductFormController extends GetxController {
     try {
       isLoading.value = true;
 
+      // Deux articles ne peuvent pas porter le même nom (un nom inchangé en modification n'est pas recontrôlé)
+      final nomSaisi = nomController.text.trim();
+      final nomInchange = isEditing.value && editingProduct.value != null && NomProduit.memeNom(editingProduct.value!.nom, nomSaisi);
+      if (!nomInchange && !await _verifierNomUnique(nomSaisi)) return;
+
       // En mode édition, vérifier que la référence n'a pas été modifiée
       if (isEditing.value && editingProduct.value != null) {
         final currentReference = referenceController.text.trim();
@@ -616,6 +645,8 @@ class ProductFormController extends GetxController {
       String message = 'products_erreur_lors_sauvegarde_produit'.tr;
       if (e is ApiException) {
         message = e.message;
+        // Doublon de nom détecté par le serveur : l'erreur s'affiche sur le champ
+        if (e.statusCode == 409 && message.contains('nommé')) nomError.value = message;
       }
 
       // Afficher l'erreur avec un délai pour éviter les conflits

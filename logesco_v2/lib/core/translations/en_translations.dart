@@ -5798,4 +5798,9 @@ const Map<String, String> enTranslations = {
   'server_saved': 'Server saved: @host',
   'server_reset': 'Default address',
   'server_reset_done': 'Default address restored: @host',
+  // ── raccourci nouvel article / nom unique ──
+  'procurement_new_product': 'New product',
+  'procurement_new_product_tooltip': 'Create a product that does not exist yet and add it to the order',
+  'procurement_new_product_selected': 'Product "@nom" created: enter the quantity and cost, then add it.',
+  'products_nom_existe_deja': 'A product named "@nom" already exists (reference @ref)',
 };
