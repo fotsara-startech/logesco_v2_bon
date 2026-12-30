@@ -1,25 +1,12 @@
+import '../core/config/app_config.dart';
+
 class CloudConfig {
-  // API Configuration - will be set by environment
-  static String get apiBaseUrl {
-    // In production, this should be set via environment variables
-    // or build-time configuration
-    const String? apiUrl = String.fromEnvironment('API_URL'); // 'https://logesco-smart-energy.onrender.com/'; //String.fromEnvironment('API_URL');
-    if (apiUrl != null && apiUrl.isNotEmpty) {
-      return '$apiUrl/api/v1';
-    }
+  /// Même adresse que le reste de l'application (AppConfig) : celle de la compilation (BASE_URL) ou celle que l'utilisateur
+  /// a choisie sur l'écran de connexion. Elle était auparavant lue dans une autre variable de compilation (API_URL), de sorte que
+  /// les écrans passant par ApiClient visaient localhost sur le web et le mobile.
+  static String get apiBaseUrl => AppConfig.currentBaseUrl;
 
-    // Default for development
-    return 'http://localhost:8080/api/v1';
-  }
-
-  static String get apiHealthUrl {
-    const String? apiUrl = String.fromEnvironment('API_URL');
-    if (apiUrl != null && apiUrl.isNotEmpty) {
-      return '$apiUrl/api/health';
-    }
-
-    return 'http://localhost:8080/api/health';
-  }
+  static String get apiHealthUrl => '${AppConfig.currentBaseUrl.replaceAll('/api/v1', '')}/api/health';
 
   static const Duration connectionTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);

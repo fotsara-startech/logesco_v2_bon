@@ -23,6 +23,9 @@ void main() async {
   await GetStorage.init();
   AppLogger.info('GetStorage initialized');
 
+  // Adresse du serveur choisie par l'utilisateur (web, mobile, poste client) : relue avant toute connexion
+  await AppConfig.loadSavedServer();
+
   // Démarre le backend embarqué en arrière-plan — ne bloque PAS runApp()
   // L'UI s'affiche immédiatement ; la SplashPage attend le /health en parallèle
   if (!AppConfig.isClientMode && !kIsWeb) {

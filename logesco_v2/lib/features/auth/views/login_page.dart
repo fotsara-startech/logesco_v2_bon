@@ -6,6 +6,8 @@ import '../controllers/auth_controller.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/services/backend_service.dart' if (dart.library.html) '../../../core/services/backend_service_stub.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/config/server_address.dart';
+import '../widgets/server_settings_dialog.dart';
 import '../../../shared/widgets/loading_widget.dart';
 
 /// Page de connexion
@@ -266,7 +268,22 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                // Adresse du serveur : modifiable depuis la connexion sur le web, le mobile et un poste client
+                if (AppConfig.canConfigureServer) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final change = await ServerSettingsDialog.show(context);
+                      if (change && mounted) {
+                        _authController.errorMessage.value = '';
+                        setState(() {});
+                      }
+                    },
+                    icon: const Icon(Icons.dns_outlined, size: 18),
+                    label: Text('${'server_label'.tr}: ${ServerAddress.libelle(AppConfig.currentBaseUrl)}', overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+                const SizedBox(height: 12),
                 _buildVersionInfo(),
               ],
             ),

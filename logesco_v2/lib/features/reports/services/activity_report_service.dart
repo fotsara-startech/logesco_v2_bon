@@ -19,7 +19,7 @@ import 'package:intl/intl.dart';
 /// Service pour générer les bilans comptables d'activités
 class ActivityReportService {
   final AuthService _authService;
-  final String _baseUrl = AppConfig.currentBaseUrl;
+  String get _baseUrl => AppConfig.currentBaseUrl;
 
   ActivityReportService(this._authService);
 

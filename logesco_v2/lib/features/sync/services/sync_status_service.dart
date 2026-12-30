@@ -335,7 +335,7 @@ class SyncResendResult {
 }
 
 class SyncStatusService {
-  final String _baseUrl = AppConfig.baseUrl;
+  String get _baseUrl => AppConfig.baseUrl;
 
   Map<String, String> _headers() {
     final token = Get.find<AuthService>().token;

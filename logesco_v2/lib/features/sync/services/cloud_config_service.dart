@@ -95,7 +95,7 @@ class CloudTestResult {
 /// Saisie du lien Neon depuis l'application, au lieu de modifier le fichier .env à la main.
 /// Toutes les erreurs sont levées avec le message du serveur (déjà en clair, sans mot de passe).
 class CloudConfigService {
-  final String _baseUrl = AppConfig.baseUrl;
+  String get _baseUrl => AppConfig.baseUrl;
 
   Map<String, String> _headers() {
     final token = Get.find<AuthService>().token;

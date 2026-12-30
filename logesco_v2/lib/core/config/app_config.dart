@@ -1,5 +1,6 @@
 ﻿import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:get_storage/get_storage.dart';
 
 /// Configuration centralisée de l'application LOGESCO
 /// Les paramètres de déploiement sont injectés via --dart-define au moment du build.
@@ -52,6 +53,45 @@ class AppConfig {
   /// Réinitialise l'URL à la valeur définie au build
   static void resetBaseUrl() {
     _customBaseUrl = _definedBaseUrl;
+  }
+
+  // ── Adresse du serveur choisie par l'utilisateur (versions clientes) ─────────────────────────────────────────────
+
+  static const String _serverUrlKey = 'logesco_server_url';
+
+  /// L'utilisateur peut choisir le serveur depuis l'écran de connexion : web, mobile, et poste de bureau en mode client.
+  /// Un poste de bureau « serveur local » héberge son propre serveur : rien à configurer.
+  static bool get canConfigureServer => isWeb || isMobile || isClientMode;
+
+  /// Adresse définie à la compilation (valeur de repli quand l'utilisateur n'en a pas choisi)
+  static String get defaultBaseUrl => _definedBaseUrl;
+
+  /// L'utilisateur a choisi une adresse différente de celle de la compilation
+  static bool get hasCustomServer => _customBaseUrl != _definedBaseUrl;
+
+  /// Relit l'adresse enregistrée au lancement de l'application (sans effet sur un poste serveur local)
+  static Future<void> loadSavedServer() async {
+    if (!canConfigureServer) return;
+    try {
+      final saved = GetStorage().read<String>(_serverUrlKey);
+      if (saved != null && saved.isNotEmpty) _customBaseUrl = saved;
+    } catch (_) {/* stockage indisponible : adresse de la compilation */}
+  }
+
+  /// Adopte [url] (adresse d'API complète, déjà normalisée) et la mémorise pour les lancements suivants
+  static Future<void> saveServer(String url) async {
+    _customBaseUrl = url;
+    try {
+      await GetStorage().write(_serverUrlKey, url);
+    } catch (_) {/* adresse active pour cette session au moins */}
+  }
+
+  /// Revient à l'adresse de la compilation et oublie le choix de l'utilisateur
+  static Future<void> resetServer() async {
+    _customBaseUrl = _definedBaseUrl;
+    try {
+      await GetStorage().remove(_serverUrlKey);
+    } catch (_) {}
   }
 
   /// Contrôle des licences activé UNIQUEMENT sur desktop

@@ -72,7 +72,7 @@ class BackupState {
 
 /// Sauvegardes de la base de données depuis l'application. Les erreurs portent le message du serveur, déjà en clair.
 class BackupApiService {
-  final String _baseUrl = AppConfig.baseUrl;
+  String get _baseUrl => AppConfig.baseUrl;
 
   Map<String, String> _headers() {
     final token = Get.find<AuthService>().token;

@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import 'package:get/get.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -5,14 +6,18 @@ import 'package:http/http.dart' as http;
 import '../models/api_response.dart';
 
 class ApiService {
-  final String baseUrl;
+  final String? _baseUrlFixe;
+
+  /// Adresse du serveur : lue à chaque appel (elle peut être changée depuis l'écran de connexion), sauf si une adresse fixe a été donnée
+  String get baseUrl => _baseUrlFixe ?? AppConfig.currentBaseUrl;
   final Map<String, String> _defaultHeaders;
   String? _authToken;
 
   ApiService({
-    required this.baseUrl,
+    String? baseUrl,
     Map<String, String>? defaultHeaders,
-  }) : _defaultHeaders = {
+  })  : _baseUrlFixe = baseUrl,
+        _defaultHeaders = {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
           ...?defaultHeaders,

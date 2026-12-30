@@ -12,7 +12,7 @@ import '../../../core/utils/paged_fetch.dart';
 /// Service pour la gestion de la comptabilite et des bilans financiers
 class AccountingService {
   final AuthService _authService;
-  final String _baseUrl = AppConfig.currentBaseUrl;
+  String get _baseUrl => AppConfig.currentBaseUrl;
 
   AccountingService(this._authService);
 

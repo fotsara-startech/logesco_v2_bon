@@ -52,7 +52,7 @@ class InitialBindings extends Bindings {
 
     // Services de base
     Get.put<ApiClient>(ApiClient(), permanent: true);
-    Get.put<ApiService>(ApiService(baseUrl: baseUrl), permanent: true);
+    Get.put<ApiService>(ApiService(), permanent: true); // adresse lue à chaque appel
 
     // Service de contexte boutique (TRÈS IMPORTANT - avant les autres services)
     Get.put<BoutiqueContextService>(BoutiqueContextService(), permanent: true);
